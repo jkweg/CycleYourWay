@@ -35,7 +35,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
 | W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | gotowe 22.12.2026 |
-| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | w toku, część 1 |
+| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | część 1: PR #24 |
 | W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | gotowe 22.12.2026 |
 | W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
 | W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | do zrobienia |
@@ -56,7 +56,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | U3 | **Drobiazgi widoczne na ekranach.** Strzałka „↗” wyświetla się na części telefonów jako niebieska emotikona; podwójny tytuł „Profil wysokości / Profil wysokościowy”; ucięte opisy osi wykresu; standardowa niebieska pinezka zamiast znacznika marki; różne nazwy tego samego („wznios”, „podjazdy”, „w górę”). | do zrobienia |
 | U4 | **Tablet i nietypowe okna.** 768–1024 px, telefon poziomo, niskie okna na komputerze. Nic nie nachodzi i nic się nie ucina. | do zrobienia |
 | U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. | do zrobienia |
-| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | w toku |
+| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | PR #23, u Kontroli i do obejrzenia przez właściciela |
 | U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | do zrobienia |
 | U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. | do zrobienia |
 
@@ -72,7 +72,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | do zrobienia |
+| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | w toku |
 | I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. | do zrobienia |
 
 ## Etap 2. Aplikacja na iPhone'a
