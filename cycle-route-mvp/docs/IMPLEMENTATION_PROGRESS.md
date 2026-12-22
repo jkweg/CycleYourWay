@@ -1,6 +1,6 @@
 # Przygotowanie do produkcji — postęp
 
-Dokument przekazania z bieżącym stanem Git, migracjami i kolejnością dalszych prac: [HANDOFF_CLAUDE.md](HANDOFF_CLAUDE.md).
+Dokument przekazania z bieżącym stanem Git, migracjami i kolejnością dalszych prac: [HANDOFF.md](HANDOFF.md).
 
 ## Pakiet 1 — granice API i dostawców (27.09.2026)
 

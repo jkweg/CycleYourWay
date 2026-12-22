@@ -1,0 +1,101 @@
+# Plan
+
+Jedyna lista zadań projektu. Kolejność w etapie to priorytet. Statusy: `do zrobienia`, `w toku`, `PR`, `gotowe`, `czeka na właściciela`.
+
+Lider prowadzi ten plik. Pozostali zmieniają tylko status swojego zadania. Nowe pomysły trafiają na koniec, do „Poczekalni”.
+
+## Etap 0. Przywrócić produkcję
+
+| Nr | Zadanie | Kto | Status |
+| --- | --- | --- | --- |
+| 0.1 | Supabase: sprawdzić w panelu, czy projekt jest wstrzymany, i go przywrócić. Od razu po przywróceniu pobrać kopię bazy. Jeśli projektu nie ma na liście, zatrzymać się i zgłosić to Liderowi. | właściciel | czeka na właściciela |
+| 0.2 | Render: wznowić usługę API i sprawdzić, dlaczego została zawieszona. | właściciel | czeka na właściciela |
+| 0.3 | Po 0.1 i 0.2 sprawdzić na produkcji: `/api/health`, trasę A → B, pętlę. Logowanie, zapis i udostępnienie sprawdza właściciel na swoim koncie według listy od Kontroli. | Kontrola | do zrobienia |
+| 0.4 | Włączyć ochronę `main`: wymagany PR i zielone CI. | właściciel | czeka na właściciela |
+| 0.5 | Zdecydować, jak uniknąć powtórki: płatny plan Supabase (nie jest wstrzymywany) albo świadoma zgoda na wstrzymywanie. Niezależnie od decyzji Kontrola sprawdza produkcję raz dziennie. | właściciel | czeka na właściciela |
+
+## Etap 1. Strona
+
+### Kiedy etap jest skończony
+
+Mierzone tym samym skryptem (`frontend/scripts/measure-web.mjs`), na produkcji:
+
+| | Dziś | Cel |
+| --- | --- | --- |
+| Pierwsza wizyta: strona widoczna | 6,3 s | poniżej 3 s |
+| Pierwsza wizyta: LCP | 3,3 s | poniżej 2,5 s |
+| Pierwsza wizyta: CLS | 0,23 | poniżej 0,1 |
+| Planer: mapa widoczna (LCP) | 5,0 s | poniżej 3 s |
+| Główna paczka JS (gzip) | 231 kB | poniżej 130 kB |
+
+Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN nie ma otwartych zadań W i U, a właściciel zaakceptował wygląd na swoim komputerze i telefonie.
+
+### Wydajność (rola: Wydajność)
+
+| Nr | Zadanie i warunek ukończenia | Status |
+| --- | --- | --- |
+| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | do zrobienia |
+| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | do zrobienia |
+| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | do zrobienia |
+| W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
+| W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | do zrobienia |
+| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | do zrobienia |
+| W7 | **Szybsza mapa.** Wcześniejsze połączenie z MapTilerem i wczytanie kodu planera, zanim użytkownik kliknie (np. gdy strona główna jest bezczynna). Cel: poniżej 3 s. | do zrobienia |
+| W8 | **Strażnik rozmiaru.** Krok w CI, który nie przepuszcza PR, gdy główna paczka przekroczy ustalony limit. | do zrobienia |
+| W9 | **API.** Po etapie 0 zmierzyć czas wyznaczenia trasy i pętli, także po dłuższej bezczynności serwera. Zaproponować poprawki z liczbami. | do zrobienia |
+
+### Wygląd i interfejs (rola: Interfejs)
+
+| Nr | Zadanie i warunek ukończenia | Status |
+| --- | --- | --- |
+| U1 | **Gdy coś nie działa.** Produkcja jest teraz idealnym poligonem: przejść wszystkie ścieżki bez API i bazy, a potem dać każdej czytelny komunikat, możliwość ponowienia i brak wiecznego ładowania. | do zrobienia |
+| U2 | **Planer na komputer.** Doprowadzić panel boczny, formularz i pasek szczegółów do poziomu wersji mobilnej, na wspólnych kontrolkach. Ma zostać spokojny i minimalistyczny. Zacząć po W2, bo dotyka tych samych plików. | do zrobienia |
+| U3 | **Drobiazgi widoczne na ekranach.** Strzałka „↗” wyświetla się na części telefonów jako niebieska emotikona; podwójny tytuł „Profil wysokości / Profil wysokościowy”; ucięte opisy osi wykresu; standardowa niebieska pinezka zamiast znacznika marki; różne nazwy tego samego („wznios”, „podjazdy”, „w górę”). | do zrobienia |
+| U4 | **Tablet i nietypowe okna.** 768–1024 px, telefon poziomo, niskie okna na komputerze. Nic nie nachodzi i nic się nie ucina. | do zrobienia |
+| U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. | do zrobienia |
+| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | do zrobienia |
+| U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | do zrobienia |
+
+### Jakość (rola: Kontrola)
+
+| Nr | Zadanie i warunek ukończenia | Status |
+| --- | --- | --- |
+| K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | do zrobienia |
+| K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | do zrobienia |
+| K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | do zrobienia |
+
+### Przygotowanie do iPhone'a (rola: iOS)
+
+| Nr | Zadanie i warunek ukończenia | Status |
+| --- | --- | --- |
+| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | do zrobienia |
+| I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. | do zrobienia |
+
+## Etap 2. Aplikacja na iPhone'a
+
+Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
+
+**Potrzebne od właściciela:** konto Apple Developer (płatne co roku), iPhone do testów albo ktoś z iPhone'em. Projekt powstaje na Windowsie, więc budowanie musi iść przez maszynę z macOS w chmurze, np. GitHub Actions.
+
+| Nr | Zadanie i warunek ukończenia | Status |
+| --- | --- | --- |
+| I3 | Projekt iOS w repo (`@capacitor/ios` 8, minimum iOS 15), ikony, ekran startowy, opisy uprawnień po polsku. | do zrobienia |
+| I4 | Budowanie w CI na macOS z Xcode 26, na początek bez podpisu, na symulator, ze zrzutami głównych ekranów. | do zrobienia |
+| I5 | Logowanie: Google przez systemową przeglądarkę i „Zaloguj się przez Apple” (sprawdzić aktualny wymóg App Store dla aplikacji z logowaniem Google). | do zrobienia |
+| I6 | Jazda na iPhonie: GPS, głos, kompas, ekran niewygaszany. Osobna decyzja właściciela: czy nawigacja ma działać przy zablokowanym ekranie. | do zrobienia |
+| I7 | Wygląd: wcięcie i pasek na dole, gest cofania, klawiatura, przewijanie. | do zrobienia |
+| I8 | Podpisywanie i TestFlight. Certyfikaty i klucze zakłada i przechowuje właściciel, w CI są jako sekrety. | do zrobienia |
+| I9 | Materiały i formularze App Store: opis, zrzuty, prywatność danych, konto testowe dla recenzenta. | do zrobienia |
+
+## Decyzje właściciela
+
+| Pytanie | Rekomendacja | Decyzja |
+| --- | --- | --- |
+| Czy skrócić intro? (W4) | Tak, do ok. 1,2 s. To największy pojedynczy zysk przy pierwszej wizycie, a animacja zostaje. | |
+| Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | |
+| Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
+
+## Poczekalnia
+
+- Wydanie w Google Play (lista braków w `HANDOFF.md`, sekcja „Cele”).
+- GPS w tle na Androidzie, mapy offline, import GPX, połączenie ze Stravą.
