@@ -97,6 +97,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 **Windows**
 - PowerShell 5.1 psuje polskie znaki i cudzysłowy w długich poleceniach. Treść commita i PR zapisuj do pliku (`git commit -F`, `gh pr create --body-file`).
 - Lokalny PostgreSQL jest blokowany przez system. Testy SQL uruchamia CI (`supabase/tests/run-local.sh`).
+- Lokalny WebKit też jest blokowany przez system (błąd 4551). Po K2 lokalnie uruchamia się tylko Chromium: `npm run test:e2e -- --project=chromium-telefon --project=chromium-komputer`. WebKit sprawdza CI.
 
 ## Wygląd: co ustalił właściciel
 
