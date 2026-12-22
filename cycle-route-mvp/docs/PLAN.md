@@ -8,11 +8,11 @@ Lider prowadzi ten plik. Pozostali zmieniają tylko status swojego zadania. Nowe
 
 | Nr | Zadanie | Kto | Status |
 | --- | --- | --- | --- |
-| 0.1 | Supabase: sprawdzić w panelu, czy projekt jest wstrzymany, i go przywrócić. Od razu po przywróceniu pobrać kopię bazy. Jeśli projektu nie ma na liście, zatrzymać się i zgłosić to Liderowi. | właściciel | czeka na właściciela |
-| 0.2 | Render: wznowić usługę API i sprawdzić, dlaczego została zawieszona. | właściciel | czeka na właściciela |
-| 0.3 | Po 0.1 i 0.2 sprawdzić na produkcji: `/api/health`, trasę A → B, pętlę. Logowanie, zapis i udostępnienie sprawdza właściciel na swoim koncie według listy od Kontroli. | Kontrola | do zrobienia |
-| 0.4 | Włączyć ochronę `main`: wymagany PR i zielone CI. | właściciel | czeka na właściciela |
-| 0.5 | Zdecydować, jak uniknąć powtórki: płatny plan Supabase (nie jest wstrzymywany) albo świadoma zgoda na wstrzymywanie. Niezależnie od decyzji Kontrola sprawdza produkcję raz dziennie. | właściciel | czeka na właściciela |
+| 0.1 | Supabase: sprawdzić w panelu, czy projekt jest wstrzymany, i go przywrócić. Od razu po przywróceniu pobrać kopię bazy. Jeśli projektu nie ma na liście, zatrzymać się i zgłosić to Liderowi. | właściciel | gotowe 22.12.2026; kopia bazy niepotwierdzona |
+| 0.2 | Render: wznowić usługę API i sprawdzić, dlaczego została zawieszona. | właściciel | gotowe 22.12.2026; przyczyna zawieszenia nieznana |
+| 0.3 | Po 0.1 i 0.2 sprawdzić na produkcji: `/api/health`, trasę A → B, pętlę. Logowanie, zapis i udostępnienie sprawdza właściciel na swoim koncie według listy od Kontroli. | Kontrola | API, trasa i pętla działają (22.12.2026); konto sprawdza właściciel |
+| 0.4 | Włączyć ochronę `main`: wymagany PR i zielone CI. | właściciel | gotowe 22.12.2026 |
+| 0.5 | Zdecydować, jak uniknąć powtórki: płatny plan Supabase (nie jest wstrzymywany) albo świadoma zgoda na wstrzymywanie. Niezależnie od decyzji Kontrola sprawdza produkcję raz dziennie. | właściciel | gotowe: na razie darmowy plan, codzienne sprawdzanie o 9:00 |
 
 ## Etap 1. Strona
 
@@ -34,15 +34,18 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | do zrobienia |
+| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | PR #13, czeka na sprawdzenie podglądu przez właściciela |
 | W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | do zrobienia |
-| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | do zrobienia |
+| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | PR #16, sprawdzony |
 | W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
 | W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | do zrobienia |
-| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | do zrobienia |
+| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | w toku |
 | W7 | **Szybsza mapa.** Wcześniejsze połączenie z MapTilerem i wczytanie kodu planera, zanim użytkownik kliknie (np. gdy strona główna jest bezczynna). Cel: poniżej 3 s. | do zrobienia |
 | W8 | **Strażnik rozmiaru.** Krok w CI, który nie przepuszcza PR, gdy główna paczka przekroczy ustalony limit. | do zrobienia |
 | W9 | **API.** Po etapie 0 zmierzyć czas wyznaczenia trasy i pętli, także po dłuższej bezczynności serwera. Zaproponować poprawki z liczbami. | do zrobienia |
+| W10 | **Wyjątek mapy przy szybkim „Jedź”.** Na telefonie kliknięcie „Jedź” w trakcie przybliżania mapy sporadycznie wywołuje błąd Leaflet `_leaflet_pos` (`PlannerMap.jsx`), choć jazda trwa dalej. Znalezione przy K1. Warunek: test, który wywołuje ten błąd przed poprawką i przechodzi po niej. Zrobić po W2. | do zrobienia |
+| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | do zrobienia |
+| W12 | **Późniejszy start service workera.** Po W1 pierwsza wizyta pobiera w tle ok. 180 kB więcej. Zacząć to pobieranie dopiero po intro i zmierzyć przed i po. | do zrobienia |
 
 ### Wygląd i interfejs (rola: Interfejs)
 
@@ -60,9 +63,9 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | do zrobienia |
+| K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | PR #14 |
 | K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | do zrobienia |
-| K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | do zrobienia |
+| K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | w toku |
 
 ### Przygotowanie do iPhone'a (rola: iOS)
 
@@ -92,7 +95,7 @@ Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
 | Pytanie | Rekomendacja | Decyzja |
 | --- | --- | --- |
 | Czy skrócić intro? (W4) | Tak, do ok. 1,2 s. To największy pojedynczy zysk przy pierwszej wizycie, a animacja zostaje. | |
-| Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | |
+| Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | Na razie nie (22.12.2026). Wrócimy do tego, gdy będzie potrzeba. |
 | Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
 
 ## Poczekalnia

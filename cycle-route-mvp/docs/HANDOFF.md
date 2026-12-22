@@ -4,19 +4,17 @@ Stan na **22.12.2026**, commit `bae6579` na `main`. Zastępuje wersję z 07.10.2
 
 Szczegóły każdej wcześniejszej zmiany, razem z tym, co faktycznie przetestowano: [`IMPLEMENTATION_PROGRESS.md`](IMPLEMENTATION_PROGRESS.md) (pakiety 1–17). Zadania: [`PLAN.md`](PLAN.md). Zasady pracy: [`AGENTS.md`](../../AGENTS.md).
 
-## Najpilniejsze: produkcja nie działa
+## Produkcja działa
 
-Sprawdzone 22.12.2026:
+Przy sprawdzeniu 22.12.2026 API na Renderze było zawieszone, a adres projektu Supabase nie istniał w DNS. Właściciel przywrócił obie usługi tego samego dnia. Sprawdzone po przywróceniu:
 
-| Element | Stan | Skutek |
-| --- | --- | --- |
-| Strona `www.cycleyourway.pl` (Vercel) | działa | otwiera się normalnie |
-| API `cycleyourway-api.onrender.com` (Render) | **503 „Service Suspended”** | nie wyznacza tras ani adresów |
-| Baza i logowanie (Supabase) | **adres projektu nie istnieje w DNS** | nie działa logowanie, zapis, udostępnianie |
+| Element | Stan |
+| --- | --- |
+| Strona `www.cycleyourway.pl` (Vercel) | działa |
+| API `cycleyourway-api.onrender.com` (Render) | działa: jedna trasa A → B (382 ms) i jedna pętla (570 ms) z Zakopanego |
+| Baza i logowanie (Supabase) | adres odpowiada; logowania, zapisu i udostępniania jeszcze nie sprawdzono |
 
-Najbardziej prawdopodobne wyjaśnienie dla Supabase: darmowy projekt został wstrzymany z powodu braku ruchu. Według [dokumentacji Supabase](https://supabase.com/docs/guides/platform/free-project-pausing) dzieje się to po tygodniu małej aktywności, a projekt da się przywrócić z panelu przez rok. Nie można jednak wykluczyć, że projekt usunięto. Przyczynę zawieszenia na Renderze widać tylko w panelu.
-
-Naprawić może to wyłącznie właściciel (zadania 0.1 i 0.2). Do tego czasu agenci pracują na atrapach API.
+Baza zostaje na darmowym planie (decyzja właściciela). Według [dokumentacji Supabase](https://supabase.com/docs/guides/platform/free-project-pausing) taki projekt może zostać wstrzymany po tygodniu małej aktywności. Kontrola sprawdza produkcję codziennie o 9:00. Przyczyna zawieszenia na Renderze nie jest znana.
 
 ## Czym jest produkt
 
@@ -114,9 +112,8 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 
 | Sprawa | Kto | Uwagi |
 | --- | --- | --- |
-| Przywrócenie Supabase i Rendera | właściciel | blokuje wszystko, co wymaga danych |
-| PR #11, nowe README | właściciel | gotowe do scalenia |
-| `main` nie jest chroniona | właściciel | przy kilku agentach warto włączyć wymóg PR i zielonego CI |
+| Konto na produkcji: logowanie, zapis, udostępnianie | właściciel | według listy od Kontroli (0.3) |
+| Kopia bazy i przyczyna zawieszenia Rendera | właściciel | do potwierdzenia |
 | B06: zgoda HeiGIT na dane lokalizacji | właściciel | gotowe pismo: `legal/HEIGIT_ZAPYTANIE_B06.md`; nie wiadomo, czy wysłane |
 | Sentry | właściciel, potem agent | kod jest, brakuje `VITE_SENTRY_DSN`; dziś nie widać błędów użytkowników |
 | E-maile (Resend) | właściciel | odłożone; domyślna poczta Supabase ma niski limit |
