@@ -55,24 +55,28 @@ jobs:
 
   proba:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        args:
-          - ride-tabs --repeat-each=10 --shard=1/3
-          - ride-tabs --repeat-each=10 --shard=2/3
-          - ride-tabs --repeat-each=10 --shard=3/3
-          - planner -g GPS --repeat-each=10
-          - proba-w11
+        include:
+          - { src: pr, args: 'proba-w11 -g "jedna karta" --repeat-each=4' }
+          - { src: main, args: 'proba-w11 -g "jedna karta" --repeat-each=4' }
+          - { src: pr, args: 'proba-czekaj -g "ride|jedna" --repeat-each=10 --shard=1/2' }
+          - { src: pr, args: 'proba-czekaj -g "ride|jedna" --repeat-each=10 --shard=2/2' }
+          - { src: pr, args: 'proba-w11 -g "obie karty jad" --repeat-each=10' }
     defaults:
       run:
         working-directory: cycle-route-mvp/frontend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell webkit
+      - if: matrix.src == 'main'
+        run: git checkout origin/main -- src
       - run: npx playwright test ${{ matrix.args }} --project=webkit-telefon --project=webkit-komputer --reporter=list
