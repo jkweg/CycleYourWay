@@ -1,6 +1,6 @@
+# Linków do tras (?share=, ?ride=) nie blokujemy tutaj: robot musi otworzyć stronę,
+# żeby zobaczyć na niej noindex, a komunikator, żeby pokazać podgląd.
 User-agent: *
 Allow: /
-Allow: /privacy
-Allow: /terms
 
-Sitemap: https://cycleyourway.pl/
+Sitemap: https://www.cycleyourway.pl/sitemap.xml
