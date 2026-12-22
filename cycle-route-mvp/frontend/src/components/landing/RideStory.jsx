@@ -27,7 +27,8 @@ const TORN_EDGE =
 function Scene({ progress, still }) {
   const range = (amount) =>
     still ? ['translateX(0%)', 'translateX(0%)'] : ['translateX(0%)', `translateX(${amount}%)`]
-  // Farther layers move less: that difference is the depth.
+  // Farther layers move less: that difference is the depth. On phones they are twice as wide,
+  // or the peaks and trees would be squeezed into spikes.
   const far = useTransform(progress, [0, 1], range(-6))
   const mid = useTransform(progress, [0, 1], range(-14))
   const near = useTransform(progress, [0, 1], range(-24))
@@ -52,7 +53,7 @@ function Scene({ progress, still }) {
       />
       <motion.svg
         style={{ transform: far }}
-        className="absolute bottom-[30%] left-0 h-[40%] w-[130%]"
+        className="absolute bottom-[30%] left-0 h-[40%] w-[130%] max-md:w-[260%]"
         viewBox="0 0 1870 400"
         preserveAspectRatio="none"
       >
@@ -63,7 +64,7 @@ function Scene({ progress, still }) {
       </motion.svg>
       <motion.svg
         style={{ transform: mid }}
-        className="absolute bottom-[18%] left-0 h-[36%] w-[140%]"
+        className="absolute bottom-[18%] left-0 h-[36%] w-[140%] max-md:w-[280%]"
         viewBox="0 0 2016 360"
         preserveAspectRatio="none"
       >
@@ -82,7 +83,7 @@ function Scene({ progress, still }) {
       </motion.svg>
       <motion.svg
         style={{ transform: near }}
-        className="absolute bottom-[12%] left-0 h-[26%] w-[150%]"
+        className="absolute bottom-[12%] left-0 h-[26%] w-[150%] max-md:w-[300%]"
         viewBox="0 0 2160 260"
         preserveAspectRatio="none"
       >

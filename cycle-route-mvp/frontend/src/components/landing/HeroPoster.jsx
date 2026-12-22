@@ -7,11 +7,11 @@ import PhoneMock from './PhoneMock'
 import SpinBadge from './SpinBadge'
 
 // One size drives the whole composition: the lettering shrinks on short screens
-// too, the phone sits just under most of the second line, and the hero is
-// always tall enough to hold the whole phone (it never runs into the next section).
+// too, on wide screens the phone starts right below it, and the hero is always
+// tall enough to hold the whole phone (it never runs into the next section).
 const HERO_SIZES = {
-  '--hero-fs': 'clamp(4.2rem, min(16.4vw, 23svh), 16rem)',
-  '--hero-phone-top': 'calc(7rem + var(--hero-fs) * 1.52)',
+  '--hero-fs': 'clamp(4.2rem, min(16.4vw, 22svh), 16rem)',
+  '--hero-phone-top': 'calc(7rem + var(--hero-fs) * 1.84)',
   '--hero-min-h': 'max(100svh, calc(var(--hero-phone-top) + 250px * 610 / 300 + 3rem))',
 }
 
@@ -78,7 +78,7 @@ function HeroPoster({ onStartPlanning }) {
 
   useEffect(() => onIntroDone(() => setGo(true)), [])
 
-  // Scrolling away: the two words drift apart and the phone rises a little.
+  // Scrolling away: the two words drift apart.
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end start'],
@@ -93,12 +93,6 @@ function HeroPoster({ onStartPlanning }) {
     [0, 1],
     reduceMotion ? ['translateX(0%)', 'translateX(0%)'] : ['translateX(0%)', 'translateX(12%)']
   )
-  const phoneLift = useTransform(
-    scrollYProgress,
-    [0, 1],
-    reduceMotion ? ['translateY(0px)', 'translateY(0px)'] : ['translateY(0px)', 'translateY(-90px)']
-  )
-
   const scrollToJourney = () =>
     document.getElementById('journey')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
@@ -124,9 +118,51 @@ function HeroPoster({ onStartPlanning }) {
           </motion.span>
         </h1>
 
-        {/* Phone + floating chips, layered over the lettering. */}
-        <div className="relative z-10 mx-auto -mt-5 w-[min(54vw,210px)] sm:-mt-[10vw] md:w-[260px] lg:absolute lg:left-1/2 lg:top-[var(--hero-phone-top)] lg:mt-0 lg:w-[250px] lg:-translate-x-1/2">
-          <motion.div style={{ transform: phoneLift }} className="relative">
+        {/* Copy and buttons right under the title; on wide screens bottom-left, round CTA bottom-right. */}
+        <div className="relative z-20 mt-8 flex flex-col gap-8 lg:absolute lg:inset-x-10 lg:top-[calc(var(--hero-phone-top)_+_7.5rem)] lg:mt-0 lg:flex-row lg:items-end lg:justify-between">
+          <div className="cyw-pop flex max-w-[360px] flex-col gap-5 lg:relative lg:top-4" style={{ '--d': '700ms' }}>
+            <p className="text-lg leading-relaxed text-ink-muted lg:max-[1100px]:pr-6 lg:max-[1100px]:text-base">
+              Pętle od 5 do 200 km i trasy z punktu A do B — dopasowane do Twojego roweru. Potem nawigacja głosowa
+              prowadzi zakręt po zakręcie.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onStartPlanning}
+                className="press inline-flex min-h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[17px] max-[389px]:px-5 font-bold text-white shadow-[0_12px_28px_rgba(42,26,18,0.25)] hover:bg-ink-muted"
+              >
+                Zaplanuj trasę
+                <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={scrollToJourney}
+                className="press min-h-14 rounded-full border-[1.5px] border-ink/15 px-6 text-[17px] max-[389px]:px-4 lg:max-[1100px]:px-5 font-semibold text-ink hover:border-ink/40"
+              >
+                Jak to działa
+              </button>
+            </div>
+          </div>
+
+          <div className="cyw-pop hidden items-end gap-6 lg:flex" style={{ '--d': '820ms' }}>
+            <ul className="flex flex-col gap-2 text-right text-[15px] text-ink-muted">
+              <li className="flex items-center justify-end gap-2">
+                Pętle 5–200 km <IconRepeat size={18} className="text-burnt-orange-dark" aria-hidden="true" />
+              </li>
+              <li className="flex items-center justify-end gap-2">
+                Trasy A → B <IconRoute size={18} className="text-sage" aria-hidden="true" />
+              </li>
+              <li className="flex items-center justify-end gap-2">
+                Nawigacja głosowa <IconVolume size={18} className="text-burnt-orange-dark" aria-hidden="true" />
+              </li>
+            </ul>
+            <SpinBadge onClick={onStartPlanning} />
+          </div>
+        </div>
+
+        {/* Phone + floating chips: under the buttons on a phone, centred on wide screens. */}
+        <div className="relative z-10 mx-auto mt-12 w-[min(54vw,210px)] md:w-[260px] lg:absolute lg:left-1/2 lg:top-[var(--hero-phone-top)] lg:mt-0 lg:w-[250px] lg:-translate-x-1/2">
+          <div className="relative">
             <div className="cyw-pop" style={{ '--d': '520ms' }}>
               <PhoneMock />
             </div>
@@ -162,54 +198,12 @@ function HeroPoster({ onStartPlanning }) {
               </div>
             </Float>
 
-            <Float pointer={pointer} depth={-30} delay={1260} className="-right-[112%] top-[62%] hidden md:block">
+            <Float pointer={pointer} depth={-30} delay={1260} className="-right-[112%] top-[62%] hidden lg:block">
               <span className="flex items-center gap-2.5 rounded-full bg-burnt-orange px-5 py-3 text-ink shadow-[0_18px_36px_rgba(224,85,24,0.35)]">
                 <IconVolume size={20} stroke={2.2} aria-hidden="true" />
                 <span className="text-[15px] font-bold">„Za 250 metrów skręć w prawo”</span>
               </span>
             </Float>
-          </motion.div>
-        </div>
-
-        {/* Copy bottom-left, round CTA bottom-right. */}
-        <div className="relative z-20 mt-8 flex flex-col gap-8 lg:absolute lg:inset-x-10 lg:top-[calc(var(--hero-phone-top)_+_7.5rem)] lg:mt-0 lg:flex-row lg:items-end lg:justify-between">
-          <div className="cyw-pop flex max-w-[360px] flex-col gap-5 lg:relative lg:top-6" style={{ '--d': '700ms' }}>
-            <p className="text-lg leading-relaxed text-ink-muted lg:max-[1100px]:text-base">
-              Pętle od 5 do 200 km i trasy z punktu A do B — dopasowane do Twojego roweru. Potem nawigacja głosowa
-              prowadzi zakręt po zakręcie.
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={onStartPlanning}
-                className="press inline-flex min-h-14 items-center gap-2.5 rounded-full bg-ink px-7 text-[17px] font-bold text-white shadow-[0_12px_28px_rgba(42,26,18,0.25)] hover:bg-ink-muted"
-              >
-                Zaplanuj trasę
-                <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={scrollToJourney}
-                className="press min-h-14 rounded-full border-[1.5px] border-ink/15 px-6 text-[17px] lg:max-[1100px]:px-5 font-semibold text-ink hover:border-ink/40"
-              >
-                Jak to działa
-              </button>
-            </div>
-          </div>
-
-          <div className="cyw-pop hidden items-end gap-6 lg:flex" style={{ '--d': '820ms' }}>
-            <ul className="flex flex-col gap-2 text-right text-[15px] text-ink-muted">
-              <li className="flex items-center justify-end gap-2">
-                Pętle 5–200 km <IconRepeat size={18} className="text-burnt-orange-dark" aria-hidden="true" />
-              </li>
-              <li className="flex items-center justify-end gap-2">
-                Trasy A → B <IconRoute size={18} className="text-sage" aria-hidden="true" />
-              </li>
-              <li className="flex items-center justify-end gap-2">
-                Nawigacja głosowa <IconVolume size={18} className="text-burnt-orange-dark" aria-hidden="true" />
-              </li>
-            </ul>
-            <SpinBadge onClick={onStartPlanning} />
           </div>
         </div>
       </div>
