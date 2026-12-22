@@ -101,7 +101,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 - Kolory zostają: wanilia `#FFF4D6`, atrament `#2A1A12`, pomarańcz `#FC6C26`; dodatki: rdza, szałwia, krem.
 - Fonty: Anton (plakatowe napisy), Fraunces (nagłówki i liczby), Source Sans 3 (tekst).
 - Styl strony: odważny, plakatowy. Planer: minimalistyczny, spokojny, bez nadmiaru bieli.
-- Zmiana z 22.12.2026, tylko strona główna i ekran ładowania: mają być bardziej szalone i mniej generyczne, najmocniej hero. Paletę można lekko przesunąć, brąz i pomarańcz zostają. Nowy wygląd wybiera właściciel z koncepcji (U11).
+- Zmiana z 22.12.2026, tylko strona główna i ekran ładowania: mają być bardziej szalone i mniej generyczne. Hasło „Wybierz przejazd” zostaje, „Jak to działa” powstaje od nowa, sekcje niżej i stopka do poprawy. Paletę można lekko przesunąć, brąz i pomarańcz zostają. Nowy wygląd wybiera właściciel z koncepcji (U11).
 - Na telefonie mapa jest tłem, opcje są na dole, a szczegóły trasy dopiero po rozwinięciu.
 - Odrzucone: przesuwający się pasek haseł, podpis mapy stale na wierzchu, wszystko, co na siebie nachodzi albo ucina się na jego ekranie (okno ok. 1900×815).
 - Podpis źródeł mapy musi pozostać dostępny (licencje), jest pod przyciskiem „i”.
