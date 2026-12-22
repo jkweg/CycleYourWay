@@ -47,8 +47,6 @@ Znane przyczyny:
 - **Intro.** `LoadingScreen` trwa co najmniej 2,6 s, potem 0,45 s dokończenia i 0,72 s kurtyny, i czeka na pełne wczytanie strony. Właściciel lubi tę animację, więc skrócenie wymaga jego decyzji.
 - **Główna paczka JS: 762 kB (231 kB gzip).** `App.jsx` (ok. 2400 linii) wczytuje od razu wszystkie okna, profil, zapisane trasy i planer na komputer, także osobie, która ogląda tylko stronę główną.
 - **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu.
-- **Brak trwałej pamięci podręcznej.** Pliki z hashem w `/assets/` mają `max-age=0, must-revalidate`.
-- **Brakujący plik w `/assets/` zwraca 200 z HTML-em** zamiast 404 (reguła przekierowań w `vercel.json`), co utrudnia obsługę starych wersji po wdrożeniu.
 
 ## Architektura w skrócie
 
