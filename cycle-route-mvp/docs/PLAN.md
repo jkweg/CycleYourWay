@@ -64,6 +64,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | gotowe 22.12.2026 |
 | U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | PR #26, czeka na decyzję właściciela (propozycje A, B, C), potem Kontrola |
 | U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. | w toku |
+| U9 | **Awarie, część 3 (uwagi Kontroli z 22.12.2026).** (1) Konto usunięte, ale wylogowanie zawodzi: ekran twierdzi, że konta nie udało się usunąć (`ProfileModal.jsx`, `handleDeleteAccount`). (2) Zapisane trasy: „Odśwież listę” i od razu filtr „Ulubione”, a późna odpowiedź pokazuje wszystkie trasy. (3) Logowanie udane po ponad 20 s zostawia okno z „Serwer nie odpowiada”. (4) Po udanym ponowieniu usunięcia jazdy zostaje stary błąd (`LocalRideDrafts.jsx`). (5) „Serwer nie potwierdził zmiany” zostaje po odświeżeniu listy. (6) Spóźniony zapis profilu może nadpisać nowszy. (7) Brak kafelków mapy podczas jazdy to szare tło bez komunikatu. Punkt 1 najpierw. Warunek: na punkty 1-5 i 7 test, który nie przechodzi przed poprawką; punkt 6 naprawić albo opisać, dlaczego nie da się bez zmiany bazy. Robi Interfejs po U8; punkt 7 po W16, bo dotyka jazdy. | do zrobienia |
 
 ### Jakość (rola: Kontrola)
 
@@ -106,6 +107,7 @@ Rozpoznanie I1 (`docs/IOS.md`, rozdziały 7 i 9) proponuje zmiany: przed I3 prze
 | Czy przed aplikacją na iPhone'a przejść na Capacitor 9? (przed I3, nie teraz) | Tak. Wsparcie wersji 8 kończy się 30.05.2027. Koszt: ponowny test Androida i koniec obsługi Androida 7. | |
 | Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | Na razie nie (22.12.2026). Wrócimy do tego, gdy będzie potrzeba. |
 | Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
+| Czy włączyć zgłaszanie awarii (Sentry) na produkcji? | Tak, po W14 i przed zaproszeniem użytkowników. Dziś o awariach u użytkowników nikt się nie dowie. Wymaga konta Sentry właściciela, `VITE_SENTRY_DSN` w Vercel i sprawdzenia, czy polityka prywatności o tym mówi. | |
 
 ## Poczekalnia
 
