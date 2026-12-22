@@ -4,7 +4,12 @@ import { halfway, start, test } from './mocks'
 const SESSION = 'ride-in-two-tabs'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-type Draft = { status: string; updatedAt: string; runtime: { track: { lat: number }[] } }
+type Draft = {
+  status: string
+  updatedAt: string
+  runtime: { track: { lat: number }[] }
+  summary?: { durationSeconds: number }
+}
 
 const storedDrafts = (page: Page) => page.evaluate(() => new Promise<Draft[]>((resolve, reject) => {
   const open = indexedDB.open('cycle-your-way', 1)
@@ -74,12 +79,16 @@ async function checkpoint(page: Page) {
   }
 }
 
-async function openTwoTabs(page: Page, points: number) {
+async function openOneTab(page: Page, points: number) {
   await page.context().grantPermissions(['geolocation'])
   await page.context().setGeolocation({ latitude: halfway.lat, longitude: halfway.lng, accuracy: 5 })
   await page.goto('/manifest.webmanifest')
   await seedRide(page, points)
   await openPausedTab(page)
+}
+
+async function openTwoTabs(page: Page, points: number) {
+  await openOneTab(page, points)
   const second = await page.context().newPage()
   await openPausedTab(second)
   return second
@@ -87,13 +96,34 @@ async function openTwoTabs(page: Page, points: number) {
 
 async function rideOn(page: Page, points: number, latitude = 49.294) {
   await button(page, 'Wznów jazdę').click()
-  await expect(page.getByText('GPS ±5 m')).toBeVisible()
+  // „GPS ±5 m” widać też podczas pauzy, a pozycja z pauzy nie trafia do śladu i WebKit jej nie powtórzy.
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
   await page.context().setGeolocation({ latitude, longitude: halfway.lng, accuracy: 5 })
   await expect(async () => {
     await checkpoint(page)
     expect(await trackLength(page)).toBe(points)
   }).toPass({ timeout: 8_000 })
 }
+
+test('punkt GPS z chwili wznowienia trafia do śladu', async ({ page }) => {
+  await page.addInitScript(({ latitude, longitude }) => {
+    const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation)
+    navigator.geolocation.watchPosition = (onUpdate, ...rest) => {
+      // Przycisk pojawia się przed efektami Reacta. Obserwator zdąży podać pozycję właśnie wtedy.
+      new MutationObserver((_, observer) => {
+        if (![...document.querySelectorAll('button')].some(({ textContent }) => textContent === 'Wstrzymaj')) return
+        observer.disconnect()
+        onUpdate({ coords: { latitude, longitude, accuracy: 5 }, timestamp: Date.now() } as GeolocationPosition)
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+      return watch(onUpdate, ...rest)
+    }
+  }, { latitude: 49.294, longitude: halfway.lng })
+  await openTwoTabs(page, 2)
+  await button(page, 'Wznów jazdę').click()
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
+  await checkpoint(page)
+  expect(await trackLength(page)).toBe(3)
+})
 
 test('wstrzymana karta nie cofa śladu, a po wznowieniu jedzie od najnowszego', async ({ page }) => {
   const second = await openTwoTabs(page, 2)
@@ -144,4 +174,91 @@ test('odrzucona jazda nie wraca z drugiej karty', async ({ page }) => {
   await button(second, 'Wznów jazdę').click()
   await expect(second.getByText('Jazda wstrzymana')).toBeHidden()
   expect(await storedDrafts(page)).toEqual([])
+})
+
+async function finish(page: Page) {
+  await button(page, 'Zakończ nawigację').click()
+  await expect(page.getByText('Koniec jazdy')).toBeVisible()
+}
+
+/** Przeglądarka czyści dane: znika zapis, ale nikt nie zakończył jazdy. */
+const loseDrafts = (page: Page) => page.evaluate(() => new Promise<void>((resolve, reject) => {
+  const open = indexedDB.open('cycle-your-way', 1)
+  open.onerror = () => reject(open.error)
+  open.onsuccess = () => {
+    const transaction = open.result.transaction('ride-drafts', 'readwrite')
+    transaction.objectStore('ride-drafts').clear()
+    transaction.oncomplete = () => {
+      open.result.close()
+      resolve()
+    }
+  }
+}))
+
+/** Od teraz baza przeglądarki przyjmuje polecenia, ale nigdy nie odpowiada. */
+const hangStorage = (page: Page) => page.evaluate(() => {
+  IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest
+})
+
+test('zapis usunięty przez przeglądarkę w trakcie jazdy wraca z pamięci karty', async ({ page }) => {
+  await openOneTab(page, 2)
+  await rideOn(page, 3)
+  await loseDrafts(page)
+  expect(await storedDrafts(page)).toEqual([])
+  await finish(page)
+  await expect.poll(async () => (await storedDrafts(page))[0]?.status).toBe('completed')
+  expect(await trackLength(page)).toBe(3)
+})
+
+test('jazda trwa dalej po usunięciu zapisu przez przeglądarkę', async ({ page }) => {
+  await openOneTab(page, 2)
+  await rideOn(page, 3)
+  await loseDrafts(page)
+  await checkpoint(page)
+  expect(await trackLength(page)).toBe(3)
+})
+
+test('gdy baza przeglądarki nie odpowiada, „Wznów” i „Zakończ” nadal działają', async ({ page }) => {
+  await openOneTab(page, 3)
+  await hangStorage(page)
+  await button(page, 'Wznów jazdę').click()
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
+  await finish(page)
+  await expect(page.getByText('Nie udało się zachować jazdy na tym urządzeniu.')).toBeVisible()
+})
+
+test('gdy baza przeglądarki nie odpowiada, krótką jazdę można zamknąć', async ({ page }) => {
+  await openOneTab(page, 1)
+  await hangStorage(page)
+  await button(page, 'Zakończ nawigację').click()
+  await expect(page.getByText('Jazda wstrzymana')).toBeHidden({ timeout: 8_000 })
+  await expect(page.getByText('Koniec jazdy')).toBeHidden()
+})
+
+const BREAK_MS = 600_000
+const finishedSeconds = async (page: Page) => {
+  await finish(page)
+  await expect.poll(async () => (await storedDrafts(page))[0]?.status).toBe('completed')
+  return (await storedDrafts(page))[0].summary?.durationSeconds
+}
+
+test('przerwa między zamknięciem jednej karty a wznowieniem w drugiej to nie jazda', async ({ page }) => {
+  const second = await openTwoTabs(page, 2)
+  await rideOn(page, 3)
+  await page.close()
+  await second.clock.fastForward(BREAK_MS)
+  await button(second, 'Wznów jazdę').click()
+  await expect(button(second, 'Wstrzymaj')).toBeVisible()
+  expect(await finishedSeconds(second)).toBeLessThan(BREAK_MS / 2000)
+})
+
+test('przerwa między zamknięciem strony a powrotem to nie jazda', async ({ page }) => {
+  await openOneTab(page, 2)
+  await rideOn(page, 3)
+  await page.goto('/manifest.webmanifest')
+  await page.clock.fastForward(BREAK_MS)
+  await page.goto('/')
+  await button(page, 'Wznów jazdę').click()
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
+  expect(await finishedSeconds(page)).toBeLessThan(BREAK_MS / 2000)
 })

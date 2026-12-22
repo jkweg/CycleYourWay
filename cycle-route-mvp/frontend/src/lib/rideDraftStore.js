@@ -4,6 +4,8 @@ export const RIDE_DRAFT_RETENTION_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
 const DB_VERSION = 1
 const STORE = 'ride-drafts'
+// Kept outside the draft store: an ended ride leaves only its random id and the time, no track or location.
+const ENDED_KEY = 'cyw:ride-ended:'
 
 function openDatabase() {
   if (typeof indexedDB === 'undefined') {
@@ -59,11 +61,41 @@ export function createRideSessionId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** Tells a ride that was discarded or sent from one whose draft the browser lost. */
+export function hasRideEnded(sessionId) {
+  try {
+    return window.localStorage.getItem(ENDED_KEY + sessionId) !== null
+  } catch {
+    return false
+  }
+}
+
+export function markRideEnded(sessionId, now = Date.now()) {
+  try {
+    window.localStorage.setItem(ENDED_KEY + sessionId, String(now))
+  } catch {
+    // Storage blocked or full: the ride still ends, only another open tab could save it again.
+  }
+}
+
+export function forgetOldEndedRides(now = Date.now()) {
+  try {
+    const { localStorage } = window
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(ENDED_KEY)) continue
+      if (!(now - Number(localStorage.getItem(key)) <= RIDE_DRAFT_RETENTION_DAYS * DAY_MS)) localStorage.removeItem(key)
+    }
+  } catch {
+    // Nothing to clean when storage is blocked.
+  }
+}
+
 const trackLength = draft => draft?.runtime?.track?.length || 0
 
 /**
  * Two tabs can hold the same ride, so a save must not undo what the other tab stored.
  * Returns the copy to keep: `next`, the stored one, or null when the ride was discarded.
+ * `isNew`: a missing copy was never stored or the browser lost it, so `next` is stored (again).
  */
 export function pickRideDraft(stored, next, { isNew = false, isPaused = false } = {}) {
   if (!stored) return isNew ? next : null
@@ -78,7 +110,7 @@ export function pickRideDraft(stored, next, { isNew = false, isPaused = false } 
  * Resolves with the copy kept in the store (see pickRideDraft). A paused save keeps
  * `draft.updatedAt`, so an old paused ride does not pass for the latest one.
  */
-export async function saveRideDraft(draft, { isNew = false, isPaused = false } = {}) {
+export async function saveRideDraft(draft, { isPaused = false } = {}) {
   if (!draft?.sessionId) throw new Error('Ride draft requires a sessionId')
   const updatedAt = (isPaused && draft.updatedAt) || new Date().toISOString()
   const record = { ...draft, version: 1, updatedAt }
@@ -86,7 +118,7 @@ export async function saveRideDraft(draft, { isNew = false, isPaused = false } =
   await transact('readwrite', store => {
     const request = store.get(draft.sessionId)
     request.addEventListener('success', () => {
-      kept = pickRideDraft(request.result, record, { isNew, isPaused })
+      kept = pickRideDraft(request.result, record, { isNew: !hasRideEnded(draft.sessionId), isPaused })
       if (kept === record) store.put(record)
     })
     return request
@@ -100,6 +132,8 @@ export function getRideDraft(sessionId) {
 
 export async function deleteRideDraft(sessionId) {
   if (!sessionId) return
+  // First the mark, so that no other tab can save the ride again in between.
+  markRideEnded(sessionId)
   await transact('readwrite', store => store.delete(sessionId))
 }
 
@@ -128,6 +162,7 @@ export function isRideDraftExpired(draft, now = Date.now()) {
 }
 
 export async function purgeExpiredRideDrafts(now = Date.now()) {
+  forgetOldEndedRides(now)
   const expired = (await listRideDrafts()).filter(draft => isRideDraftExpired(draft, now))
   for (const draft of expired) {
     await deleteRideDraft(draft.sessionId)
