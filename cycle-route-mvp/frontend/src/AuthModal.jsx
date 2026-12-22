@@ -2,6 +2,13 @@ import { useState } from 'react'
 import { useAuth } from './useAuth'
 import Sheet from './components/ui/Sheet'
 import { Button, Field, Notice, Segmented, Spinner } from './components/ui/controls'
+import { SLOW_MESSAGE, toUserMessage } from './lib/userMessages'
+import { useWaitedFor } from './lib/useWaitedFor'
+import { WRITE_TIMEOUT_MS, withTimeout } from './lib/withTimeout'
+
+const AUTH_ERROR = 'Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.'
+const REGISTER_UNCONFIRMED = 'Serwer nie potwierdził rejestracji. Konto mogło już powstać: spróbuj się zalogować.'
+const PASSWORD_UNCONFIRMED = 'Serwer nie potwierdził zmiany hasła. Spróbuj zapisać je ponownie.'
 
 function GoogleMark() {
   return (
@@ -62,26 +69,31 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
     try {
       if (activeMode === 'login') {
-        await login(email, password)
+        await withTimeout(login(email, password), WRITE_TIMEOUT_MS)
         setEmail('')
         setPassword('')
         onClose()
       } else if (activeMode === 'register') {
-        await register(email, password)
+        await withTimeout(register(email, password), WRITE_TIMEOUT_MS, REGISTER_UNCONFIRMED)
         setEmail('')
         setPassword('')
         onClose()
       } else if (activeMode === 'forgot') {
-        await requestPasswordReset(email)
+        await withTimeout(requestPasswordReset(email), WRITE_TIMEOUT_MS)
         setInfo('Jeśli konto istnieje, wysłaliśmy e-mail z linkiem do resetu hasła.')
       } else if (activeMode === 'newPassword') {
-        await updatePassword(password)
+        await withTimeout(updatePassword(password), WRITE_TIMEOUT_MS, PASSWORD_UNCONFIRMED)
         setPassword('')
         setInfo('Hasło zostało zmienione. Możesz korzystać z konta.')
         onClose()
       }
     } catch (submitError) {
-      setError(submitError.message || 'Nie udało się wykonać operacji.')
+      // Sign-up that waits for e-mail confirmation arrives as an error, but the account exists.
+      if (/^Konto utworzone/.test(submitError.message)) {
+        setInfo('Konto utworzone. Otwórz e-mail od nas i potwierdź rejestrację, potem się zaloguj.')
+      } else {
+        setError(toUserMessage(submitError, AUTH_ERROR))
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -95,7 +107,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
       // the result arrives later (App closes this modal once signed in).
       await loginWithGoogle()
     } catch (googleError) {
-      setError(googleError.message || 'Nie udało się zalogować przez Google.')
+      setError(toUserMessage(googleError, 'Nie udało się zalogować przez Google. Spróbuj ponownie.'))
     } finally {
       setIsGoogle(false)
     }
@@ -107,6 +119,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   }
 
   const busy = isSubmitting || isGoogle
+  const isSlow = useWaitedFor(isSubmitting, 5000)
 
   return (
     <Sheet open={isOpen} onClose={handleClose} eyebrow={copy.eyebrow} title={copy.title} description={copy.description} size="sm">
@@ -177,6 +190,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
           {(error || oauthError) && <Notice tone="error">{error || oauthError}</Notice>}
           {info && <Notice tone="success">{info}</Notice>}
+          {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
 
           <Button type="submit" className="w-full" disabled={busy}>
             {isSubmitting && <Spinner />}
