@@ -36,7 +36,7 @@ function Navbar({
         <button
           type="button"
           onClick={onGoHome}
-          className="flex min-h-11 min-w-0 items-center gap-2.5 text-left text-xs font-bold uppercase tracking-[0.16em] text-ink transition hover:text-rust sm:text-[13px]"
+          className="flex min-h-11 min-w-0 items-center gap-2.5 text-left text-xs font-bold uppercase tracking-[0.16em] text-ink transition hover:text-rust max-[374px]:gap-2 max-[374px]:tracking-[0.12em] sm:text-[13px]"
         >
           <BrandMark />
           <span className="truncate">Cycle Your Way</span>

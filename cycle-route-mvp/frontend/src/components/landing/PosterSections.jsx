@@ -107,7 +107,7 @@ export function AboutQuote() {
   )
 }
 
-// Torn paper edge on top of the closing poster.
+// Torn paper edge on top of the closing poster, in the poster's colour with its grain.
 const POSTER_EDGE =
   'M0 60 V30 L44 44 L90 26 L138 48 L180 30 L228 52 L276 34 L320 50 L372 28 L416 46 L466 32 L512 54 L560 36 L604 50 L652 30 L700 48 L748 34 L792 56 L842 38 L888 52 L936 30 L984 46 L1030 34 L1080 54 L1126 36 L1172 50 L1222 28 L1268 46 L1314 34 L1362 52 L1404 38 L1440 48 V60 Z'
 
@@ -115,11 +115,11 @@ export function ClosingPoster({ onStartPlanning }) {
   return (
     <section id="start-planning" aria-labelledby="closing-title" className="relative bg-vanilla">
       <svg aria-hidden="true" className="block h-[60px] w-full" viewBox="0 0 1440 60" preserveAspectRatio="none">
-        <path d={POSTER_EDGE} fill="#FC6C26" />
+        <path d={POSTER_EDGE} fill="#F36825" />
       </svg>
       <div className="cyw-grain relative bg-burnt-orange">
         <div className="relative z-[2] mx-auto flex max-w-[1440px] flex-col gap-10 px-5 pb-16 pt-10 md:px-10 md:pb-24">
-          <h2 id="closing-title" className="font-display text-[clamp(3.6rem,11vw,11rem)] leading-[0.86] text-ink">
+          <h2 id="closing-title" className="font-display text-[clamp(3.6rem,11vw,11rem)] leading-[0.94] text-ink">
             Gdzie jedziesz
             <br />
             <span className="text-vanilla">w ten weekend?</span>
