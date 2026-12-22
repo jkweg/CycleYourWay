@@ -8,11 +8,11 @@ Lider prowadzi ten plik. Pozostali zmieniają tylko status swojego zadania. Nowe
 
 | Nr | Zadanie | Kto | Status |
 | --- | --- | --- | --- |
-| 0.1 | Supabase: sprawdzić w panelu, czy projekt jest wstrzymany, i go przywrócić. Od razu po przywróceniu pobrać kopię bazy. Jeśli projektu nie ma na liście, zatrzymać się i zgłosić to Liderowi. | właściciel | czeka na właściciela |
-| 0.2 | Render: wznowić usługę API i sprawdzić, dlaczego została zawieszona. | właściciel | czeka na właściciela |
-| 0.3 | Po 0.1 i 0.2 sprawdzić na produkcji: `/api/health`, trasę A → B, pętlę. Logowanie, zapis i udostępnienie sprawdza właściciel na swoim koncie według listy od Kontroli. | Kontrola | do zrobienia |
-| 0.4 | Włączyć ochronę `main`: wymagany PR i zielone CI. | właściciel | czeka na właściciela |
-| 0.5 | Zdecydować, jak uniknąć powtórki: płatny plan Supabase (nie jest wstrzymywany) albo świadoma zgoda na wstrzymywanie. Niezależnie od decyzji Kontrola sprawdza produkcję raz dziennie. | właściciel | czeka na właściciela |
+| 0.1 | Supabase: sprawdzić w panelu, czy projekt jest wstrzymany, i go przywrócić. Od razu po przywróceniu pobrać kopię bazy. Jeśli projektu nie ma na liście, zatrzymać się i zgłosić to Liderowi. | właściciel | gotowe 22.12.2026; kopia bazy niepotwierdzona |
+| 0.2 | Render: wznowić usługę API i sprawdzić, dlaczego została zawieszona. | właściciel | gotowe 22.12.2026; przyczyna zawieszenia nieznana |
+| 0.3 | Po 0.1 i 0.2 sprawdzić na produkcji: `/api/health`, trasę A → B, pętlę. Logowanie, zapis i udostępnienie sprawdza właściciel na swoim koncie według listy od Kontroli. | Kontrola | API, trasa i pętla działają (22.12.2026); konto sprawdza właściciel |
+| 0.4 | Włączyć ochronę `main`: wymagany PR i zielone CI. | właściciel | gotowe 22.12.2026 |
+| 0.5 | Zdecydować, jak uniknąć powtórki: płatny plan Supabase (nie jest wstrzymywany) albo świadoma zgoda na wstrzymywanie. Niezależnie od decyzji Kontrola sprawdza produkcję raz dziennie. | właściciel | gotowe: na razie darmowy plan, codzienne sprawdzanie o 9:00 |
 
 ## Etap 1. Strona
 
@@ -92,7 +92,7 @@ Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
 | Pytanie | Rekomendacja | Decyzja |
 | --- | --- | --- |
 | Czy skrócić intro? (W4) | Tak, do ok. 1,2 s. To największy pojedynczy zysk przy pierwszej wizycie, a animacja zostaje. | |
-| Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | |
+| Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | Na razie nie (22.12.2026). Wrócimy do tego, gdy będzie potrzeba. |
 | Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
 
 ## Poczekalnia
