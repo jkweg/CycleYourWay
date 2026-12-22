@@ -5,13 +5,14 @@ const TOOLTIP_OFFSET = 10
 
 const round = (value) => Math.round(value * 1000) / 1000
 
-/** Zakres osi wysokości: zapas z obu stron, ale nie poniżej poziomu morza. */
+/** Zakres osi wysokości: zapas z obu stron, ale zapas nie schodzi poniżej poziomu morza. */
 export function elevationDomain(profile) {
   const elevations = profile.map((point) => point.elevation)
   const min = Math.min(...elevations)
   const max = Math.max(...elevations)
   const padding = Math.max(5, (max - min) * 0.08)
-  return [Math.max(0, Math.floor(min - padding)), Math.ceil(max + padding)]
+  const bottom = Math.min(Math.max(0, Math.floor(min - padding)), Math.floor(min))
+  return [bottom, Math.ceil(max + padding)]
 }
 
 /** Do pięciu opisów co okrągły krok od dołu zakresu; górna granica jest zawsze ostatnia. */

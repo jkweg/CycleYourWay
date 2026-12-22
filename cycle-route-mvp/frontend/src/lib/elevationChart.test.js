@@ -22,8 +22,17 @@ describe('elevationDomain', () => {
     expect(elevationDomain(profile(1000, 2000))).toEqual([920, 2080])
   })
 
-  it('never goes below sea level', () => {
+  it('does not pad below sea level', () => {
     expect(elevationDomain(profile(0, 2.4))).toEqual([0, 8])
+  })
+
+  it.each([
+    ['from -3 to 1 m', (i) => -3 + (4 * i) / 39, [-3, 6]],
+    ['flat at -1.8 m', () => -1.8, [-2, 4]],
+    ['flat at -5 m', () => -5, [-5, 0]],
+    ['flat at -10 m', () => -10, [-10, -5]],
+  ])('reaches the lowest point of a route below sea level: %s', (_, elevationAt, domain) => {
+    expect(elevationDomain(profile(...Array.from({ length: 40 }, (_, i) => elevationAt(i))))).toEqual(domain)
   })
 })
 
