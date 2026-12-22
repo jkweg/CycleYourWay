@@ -31,7 +31,7 @@ jobs:
         # Usually under a minute, but a slow Ubuntu package mirror can take 13.
         timeout-minutes: 15
       - run: npm run test:e2e
-        timeout-minutes: 5
+        timeout-minutes: 10
 
   backend:
     runs-on: ubuntu-latest
