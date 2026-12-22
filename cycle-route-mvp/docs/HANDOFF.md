@@ -49,7 +49,6 @@ Znane przyczyny:
 - **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu.
 - **Brak trwałej pamięci podręcznej.** Pliki z hashem w `/assets/` mają `max-age=0, must-revalidate`.
 - **Brakujący plik w `/assets/` zwraca 200 z HTML-em** zamiast 404 (reguła przekierowań w `vercel.json`), co utrudnia obsługę starych wersji po wdrożeniu.
-- **Font Great Vibes** jest importowany w `main.tsx`, ale nigdzie nieużywany.
 
 ## Architektura w skrócie
 
