@@ -1,9 +1,9 @@
 const CHUNK_RELOAD_KEY = 'cyw:chunk-reload-at'
 
-// After a deploy, an open tab may request JS chunks that no longer exist.
+// After a deploy, an open tab may request JS or CSS chunks that no longer exist.
 export function isChunkLoadError(error: unknown): boolean {
   const message = String((error as Error)?.message || error || '')
-  return /dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i.test(
+  return /dynamically imported module|Importing a module script failed|Unable to preload CSS|ChunkLoadError|Loading chunk [\w-]+ failed/i.test(
     message,
   )
 }
