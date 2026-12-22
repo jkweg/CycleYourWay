@@ -1842,7 +1842,7 @@ function App() {
         </Suspense>
       ) : view === 'landing' ? (
         <>
-          <Suspense fallback={<ChunkFallback label="Ładowanie strony..." className="min-h-[50vh]" />}>
+          <Suspense fallback={<ChunkFallback label="Ładowanie strony..." className="min-h-[100svh]" />}>
             <LandingPage
               onStartPlanning={goToPlanner}
               variant={isNativePlatform() ? 'compact' : 'full'}
