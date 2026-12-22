@@ -34,16 +34,18 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | PR #13, w poprawie |
+| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | PR #13, czeka na sprawdzenie podglądu przez właściciela |
 | W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | do zrobienia |
-| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | PR #16 |
+| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | PR #16, sprawdzony |
 | W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
 | W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | do zrobienia |
-| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | do zrobienia |
+| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | w toku |
 | W7 | **Szybsza mapa.** Wcześniejsze połączenie z MapTilerem i wczytanie kodu planera, zanim użytkownik kliknie (np. gdy strona główna jest bezczynna). Cel: poniżej 3 s. | do zrobienia |
 | W8 | **Strażnik rozmiaru.** Krok w CI, który nie przepuszcza PR, gdy główna paczka przekroczy ustalony limit. | do zrobienia |
 | W9 | **API.** Po etapie 0 zmierzyć czas wyznaczenia trasy i pętli, także po dłuższej bezczynności serwera. Zaproponować poprawki z liczbami. | do zrobienia |
 | W10 | **Wyjątek mapy przy szybkim „Jedź”.** Na telefonie kliknięcie „Jedź” w trakcie przybliżania mapy sporadycznie wywołuje błąd Leaflet `_leaflet_pos` (`PlannerMap.jsx`), choć jazda trwa dalej. Znalezione przy K1. Warunek: test, który wywołuje ten błąd przed poprawką i przechodzi po niej. Zrobić po W2. | do zrobienia |
+| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | do zrobienia |
+| W12 | **Późniejszy start service workera.** Po W1 pierwsza wizyta pobiera w tle ok. 180 kB więcej. Zacząć to pobieranie dopiero po intro i zmierzyć przed i po. | do zrobienia |
 
 ### Wygląd i interfejs (rola: Interfejs)
 
