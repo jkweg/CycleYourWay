@@ -5,9 +5,8 @@ import Sheet from './components/ui/Sheet'
 import { Button, Field, Notice, Spinner } from './components/ui/controls'
 import { SLOW_MESSAGE } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
-import { WRITE_TIMEOUT_MS } from './lib/withTimeout'
 
-function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, onClose, onSave }) {
+function SaveRouteModal({ isOpen, defaultName, isSaving, error = '', canOverwrite = false, onClose, onSave }) {
   const [name, setName] = useState(defaultName)
   const [tagsText, setTagsText] = useState('')
   const [isFavorite, setIsFavorite] = useState(false)
@@ -21,8 +20,6 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
     setFailed(!isSaving)
   }
   const isSlow = useWaitedFor(isSaving, 5000, attempt)
-  const isStuck = useWaitedFor(isSaving, WRITE_TIMEOUT_MS, attempt)
-  const isBusy = isSaving && !isStuck
 
   const submit = (event, mode = 'insert') => {
     event.preventDefault()
@@ -32,7 +29,7 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
     onSave({ name: trimmed, tags: normalizeTags(tagsText), isFavorite }, mode)
   }
 
-  const disabled = isBusy || !name.trim()
+  const disabled = isSaving || !name.trim()
 
   return (
     <Sheet
@@ -49,8 +46,8 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
       footer={
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" form="save-route-form" className="w-full sm:flex-1" disabled={disabled}>
-            {isBusy && <Spinner />}
-            {isBusy ? 'Zapisywanie…' : failed || isStuck ? 'Spróbuj ponownie' : canOverwrite ? 'Nadpisz' : 'Zapisz'}
+            {isSaving && <Spinner />}
+            {isSaving ? 'Zapisywanie…' : failed ? 'Spróbuj ponownie' : canOverwrite ? 'Nadpisz' : 'Zapisz'}
           </Button>
           {canOverwrite && (
             <Button tone="outline" className="w-full sm:flex-1" disabled={disabled} onClick={(event) => submit(event, 'insert')}>
@@ -80,16 +77,10 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
         />
         {failed && (
           <Notice tone="error">
-            Nie udało się zapisać trasy. Nazwa i tagi zostały w formularzu. Sprawdź internet i spróbuj ponownie.
+            {error || 'Nie udało się zapisać trasy.'} Nazwa i tagi zostały w formularzu.
           </Notice>
         )}
-        {isStuck ? (
-          <Notice tone="error">
-            Serwer nie potwierdził zapisu. Trasa mogła się zapisać: sprawdź „Zapisane”, zanim spróbujesz ponownie.
-          </Notice>
-        ) : (
-          isSlow && <Notice>{SLOW_MESSAGE}</Notice>
-        )}
+        {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
         <button
           type="button"
           aria-pressed={isFavorite}

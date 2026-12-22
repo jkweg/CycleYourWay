@@ -5,6 +5,7 @@ import OpenOnPhoneModal from '../OpenOnPhoneModal'
 import PlannerOnboarding from './PlannerOnboarding'
 import ProfileModal from './ProfileModal'
 import LegalPage from './LegalPage'
+import SharedRouteWindow from './SharedRouteWindow'
 import { trackEvent } from '../lib/monitoring'
 
 // Windows opened over the landing page and the planner.
@@ -29,6 +30,10 @@ export default function AppWindows({
   loadedSavedRouteName,
   loadedSavedRouteId,
   isSavingRoute,
+  saveError,
+  shareStatus,
+  closeSharedRoute,
+  retrySharedRoute,
   setShowSaveRouteModal,
   handleSaveRouteConfirm,
   showGoogleMapsExportNotice,
@@ -92,9 +97,11 @@ export default function AppWindows({
         }
         canOverwrite={Boolean(loadedSavedRouteId)}
         isSaving={isSavingRoute}
+        error={saveError}
         onClose={() => setShowSaveRouteModal(false)}
         onSave={handleSaveRouteConfirm}
       />
+      <SharedRouteWindow status={shareStatus} onRetry={retrySharedRoute} onClose={closeSharedRoute} />
       <GoogleMapsExportNoticeModal
         isOpen={showGoogleMapsExportNotice}
         onClose={() => setShowGoogleMapsExportNotice(false)}
