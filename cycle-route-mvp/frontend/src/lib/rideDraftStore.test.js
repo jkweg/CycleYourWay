@@ -4,6 +4,7 @@ import {
   canRestoreRideDraft,
   createRideSessionId,
   isRideDraftExpired,
+  pickRideDraft,
   rideDraftExpiresAt,
 } from './rideDraftStore'
 
@@ -48,5 +49,44 @@ describe('ride draft retention', () => {
     expect(isRideDraftExpired(draft(0, 'synced'), now)).toBe(true)
     expect(isRideDraftExpired({ sessionId: 'x', status: 'active' }, now)).toBe(true)
     expect(isRideDraftExpired({ ...draft(0), updatedAt: 'garbage' }, now)).toBe(true)
+  })
+})
+
+describe('one ride open in two tabs', () => {
+  const draft = (points, status = 'active', updatedAt = 'stored') => ({
+    sessionId: 'x',
+    status,
+    updatedAt,
+    runtime: { track: Array.from({ length: points }, () => ({})) },
+  })
+
+  it('never replaces a longer track with a shorter one', () => {
+    const stored = draft(3)
+    expect(pickRideDraft(stored, draft(2))).toBe(stored)
+    expect(pickRideDraft(stored, draft(2, 'completed'))).toBe(stored)
+    const next = draft(4)
+    expect(pickRideDraft(stored, next)).toBe(next)
+  })
+
+  it('lets a paused tab refresh only its own last save', () => {
+    const stored = draft(3)
+    const stale = draft(3, 'active', 'older')
+    const own = draft(3)
+    expect(pickRideDraft(stored, stale, { isPaused: true })).toBe(stored)
+    expect(pickRideDraft(stored, own, { isPaused: true })).toBe(own)
+  })
+
+  it('does not bring back a finished or discarded ride', () => {
+    const completed = draft(3, 'completed')
+    expect(pickRideDraft(completed, draft(5))).toBe(completed)
+    expect(pickRideDraft(undefined, draft(5))).toBe(null)
+    const longer = draft(5, 'completed')
+    expect(pickRideDraft(completed, longer)).toBe(longer)
+  })
+
+  it('stores a new ride and accepts drafts saved without a track', () => {
+    const next = draft(1)
+    expect(pickRideDraft(undefined, next, { isNew: true })).toBe(next)
+    expect(pickRideDraft({ sessionId: 'x', status: 'active' }, next)).toBe(next)
   })
 })

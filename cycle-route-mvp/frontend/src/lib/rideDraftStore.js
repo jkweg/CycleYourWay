@@ -59,11 +59,43 @@ export function createRideSessionId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
-export async function saveRideDraft(draft) {
+const trackLength = draft => draft?.runtime?.track?.length || 0
+
+/**
+ * Two tabs can hold the same ride, so a save must not undo what the other tab stored.
+ * Returns the copy to keep: `next`, the stored one, or null when the ride was discarded.
+ */
+export function pickRideDraft(stored, next, { isNew = false, isPaused = false } = {}) {
+  if (!stored) return isNew ? next : null
+  if (stored.status !== 'active' && next.status === 'active') return stored
+  if (trackLength(next) < trackLength(stored)) return stored
+  // A paused tab only refreshes its own last save.
+  if (isPaused && stored.updatedAt !== next.updatedAt) return stored
+  return next
+}
+
+/**
+ * Resolves with the copy kept in the store (see pickRideDraft). A paused save keeps
+ * `draft.updatedAt`, so an old paused ride does not pass for the latest one.
+ */
+export async function saveRideDraft(draft, { isNew = false, isPaused = false } = {}) {
   if (!draft?.sessionId) throw new Error('Ride draft requires a sessionId')
-  const record = { ...draft, version: 1, updatedAt: new Date().toISOString() }
-  await transact('readwrite', store => store.put(record))
-  return record
+  const updatedAt = (isPaused && draft.updatedAt) || new Date().toISOString()
+  const record = { ...draft, version: 1, updatedAt }
+  let kept
+  await transact('readwrite', store => {
+    const request = store.get(draft.sessionId)
+    request.addEventListener('success', () => {
+      kept = pickRideDraft(request.result, record, { isNew, isPaused })
+      if (kept === record) store.put(record)
+    })
+    return request
+  })
+  return kept
+}
+
+export function getRideDraft(sessionId) {
+  return transact('readonly', store => store.get(sessionId))
 }
 
 export async function deleteRideDraft(sessionId) {
@@ -73,7 +105,7 @@ export async function deleteRideDraft(sessionId) {
 
 export async function markRideDraftSynced(sessionId) {
   if (!sessionId) return
-  const existing = await transact('readonly', store => store.get(sessionId))
+  const existing = await getRideDraft(sessionId)
   if (!existing) return
   await saveRideDraft({ ...existing, status: 'synced' })
 }

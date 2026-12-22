@@ -51,7 +51,7 @@ import { speakText, cancelSpeech } from './lib/tts'
 import { trackEvent } from './lib/monitoring'
 import { startRideTracking } from './lib/backgroundLocation'
 import { isNativePlatform } from './lib/platform'
-import { deleteRideDraft, saveRideDraft } from './lib/rideDraftStore'
+import { deleteRideDraft, getRideDraft, saveRideDraft } from './lib/rideDraftStore'
 
 const OFF_ROUTE_TRIGGER_MS = 15_000
 const OFF_ROUTE_MIN_DISTANCE_M = 90
@@ -374,6 +374,8 @@ function RideView({
   const isPausedRef = useRef(false)
   const rideFinishedRef = useRef(resumeDraft?.status === 'completed')
   const draftWriteRef = useRef(Promise.resolve())
+  // `updatedAt` of the stored copy this tab last wrote or loaded; null before the first save.
+  const draftSavedAtRef = useRef(resumeDraft?.updatedAt || null)
 
   useEffect(() => {
     if (!startedAtRef.current) startedAtRef.current = Date.now()
@@ -391,10 +393,15 @@ function RideView({
     climbPreference,
   }), [feature, routeName, mode, routeId, resumeDraft, avoidMainRoads, preferAsphalt, rideStyle, climbPreference])
 
-  const queueDraftSave = useCallback((record) => {
+  const queueDraftSave = useCallback((draft, { isPaused: savePaused = false } = {}) => {
     draftWriteRef.current = draftWriteRef.current
       .catch(() => undefined)
-      .then(() => saveRideDraft(record))
+      .then(async () => {
+        const record = { ...draft, updatedAt: draftSavedAtRef.current }
+        const kept = await saveRideDraft(record, { isNew: !draftSavedAtRef.current, isPaused: savePaused })
+        if (kept?.runtime === record.runtime) draftSavedAtRef.current = kept.updatedAt
+        return kept
+      })
     return draftWriteRef.current
   }, [])
 
@@ -415,17 +422,20 @@ function RideView({
 
   useEffect(() => {
     if (!sessionId || rideSummary || rideFinishedRef.current) return undefined
-    void queueDraftSave(activeDraftSnapshot())
-      .then(() => setDraftStorageError(''))
+    const showKeptDraft = (kept) => setDraftStorageError(
+      kept?.status === 'active' ? '' : 'Ta jazda została zakończona lub usunięta w innej karcie.',
+    )
+    void queueDraftSave(activeDraftSnapshot(), { isPaused })
+      .then(showKeptDraft)
       .catch(() => setDraftStorageError('Nie można utworzyć lokalnej kopii jazdy. Sprawdź wolne miejsce urządzenia.'))
     const checkpoint = window.setInterval(() => {
       if (rideFinishedRef.current) return
-      void queueDraftSave(activeDraftSnapshot())
-        .then(() => setDraftStorageError(''))
+      void queueDraftSave(activeDraftSnapshot(), { isPaused })
+        .then(showKeptDraft)
         .catch(() => setDraftStorageError('Nie można aktualizować lokalnej kopii jazdy. Sprawdź wolne miejsce urządzenia.'))
     }, 10_000)
     return () => window.clearInterval(checkpoint)
-  }, [sessionId, rideSummary, queueDraftSave, activeDraftSnapshot])
+  }, [sessionId, rideSummary, isPaused, queueDraftSave, activeDraftSnapshot])
 
   useEffect(() => {
     originalFeatureRef.current = feature
@@ -749,31 +759,70 @@ function RideView({
     }
   }
 
-  const togglePause = () => {
-    setIsPaused((current) => {
-      if (current) {
-        if (pausedAtRef.current) {
-          pausedMsRef.current += Date.now() - pausedAtRef.current
-          pausedAtRef.current = null
-        }
-        return false
-      }
-      pausedAtRef.current = Date.now()
+  /**
+   * Takes over what another tab stored for this ride since this tab last saved it.
+   * Returns false when the ride already ended there and this view has nothing to continue.
+   */
+  const catchUpWithStoredDraft = async () => {
+    await draftWriteRef.current.catch(() => undefined)
+    if (!draftSavedAtRef.current) return true
+    let stored
+    try {
+      stored = await getRideDraft(sessionId)
+    } catch {
       return true
-    })
+    }
+    if (!stored || stored.status === 'synced') {
+      rideFinishedRef.current = true
+      onExit()
+      return false
+    }
+    const runtime = stored.runtime || {}
+    const track = runtime.track || []
+    if (stored.updatedAt === draftSavedAtRef.current || track.length < trackRef.current.length) return true
+    if (stored.status === 'completed') {
+      rideFinishedRef.current = true
+      setRideSummary(stored.summary)
+      return false
+    }
+    trackRef.current = track
+    startedAtRef.current = runtime.startedAt || startedAtRef.current
+    pausedMsRef.current = runtime.pausedMs || 0
+    if (pausedAtRef.current) pausedAtRef.current = Date.now()
+    offRouteEventsRef.current = runtime.offRouteEvents || 0
+    recalculationsRef.current = runtime.recalculations || 0
+    maxSpeedMpsRef.current = runtime.maxSpeedMps || 0
+    draftSavedAtRef.current = stored.updatedAt
+    return true
+  }
+
+  const togglePause = async () => {
+    if (!isPaused) {
+      pausedAtRef.current = Date.now()
+      setIsPaused(true)
+      return
+    }
+    if (!(await catchUpWithStoredDraft())) return
+    if (pausedAtRef.current) {
+      pausedMsRef.current += Date.now() - pausedAtRef.current
+      pausedAtRef.current = null
+    }
+    setIsPaused(false)
   }
 
   const handleExitRequest = async () => {
+    if (!(await catchUpWithStoredDraft())) return
     const summary = buildRideSummary()
     if (summary.distanceMeters >= 40 || summary.durationSeconds >= 45) {
       rideFinishedRef.current = true
       setRideSummary(summary)
       try {
-        await queueDraftSave({
+        const kept = await queueDraftSave({
           ...activeDraftSnapshot(),
           status: 'completed',
           summary,
         })
+        if (kept?.status !== 'completed') throw new Error('Ride draft was not stored')
       } catch {
         setSaveRideError('Nie udało się zachować jazdy na tym urządzeniu. Zwolnij miejsce i spróbuj ponownie.')
       }
