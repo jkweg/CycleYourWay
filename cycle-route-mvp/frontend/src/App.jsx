@@ -41,7 +41,7 @@ import { createViaStop, isMissingColumnError, routeCenter } from './lib/plannerH
 import { getSignedInUser, insertSavedRoute, updateSavedRoute } from './lib/routeSave'
 import { pushAddressHistory } from './lib/addressHistory'
 import { isUuid } from './lib/shareLinks'
-import { isNetworkError, toUserMessage } from './lib/userMessages'
+import { isNetworkError, ROUTE_TIMEOUT_MESSAGE, toUserMessage } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
 import { ADDRESS_TIMEOUT_MS, LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MS, withTimeout } from './lib/withTimeout'
 import {
@@ -397,7 +397,7 @@ function App() {
 
     try {
       // Fast-first: show a single route ASAP.
-      const primary = await withTimeout(fetchRoute(false), ROUTE_TIMEOUT_MS)
+      const primary = await withTimeout(fetchRoute(false), ROUTE_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
       if (requestId !== routeRequestIdRef.current) return
 
       setLoadedSavedRouteId(null)
@@ -785,7 +785,7 @@ function App() {
         if (!response.ok) throw new Error(body?.error || 'Loop generation request failed.')
         return body
       }
-      const data = await withTimeout(fetchLoop(), LOOP_TIMEOUT_MS)
+      const data = await withTimeout(fetchLoop(), LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
       if (requestId !== loopRequestIdRef.current) return
 
       setLoadedSavedRouteId(null)
@@ -1657,6 +1657,7 @@ function App() {
               // The website has a home page to go back to; the app does not.
               onGoHome: isNativePlatform() ? null : goToHome,
               error,
+              canRetryRoute,
               saveSuccessMessage,
               routeMode,
               handleRouteModeChange,

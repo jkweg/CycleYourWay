@@ -28,7 +28,6 @@ import { CLIMB_PREFERENCES, RIDE_STYLES } from '../lib/routePreferences'
 import { getElevationGainMeters } from '../lib/routeStats'
 import { Notice } from '../components/ui/controls'
 import { useWaitedFor } from '../lib/useWaitedFor'
-import { LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MS } from '../lib/withTimeout'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
 const ElevationChart = lazy(() => import('../ElevationChart'))
@@ -183,8 +182,7 @@ function PlanSubmit({ p }) {
   const isLoop = p.routeMode === 'Loop'
   const [attempt, setAttempt] = useState(0)
   const isSlow = useWaitedFor(p.isLoadingRoute, 8000, attempt)
-  const isStuck = useWaitedFor(p.isLoadingRoute, isLoop ? LOOP_TIMEOUT_MS : ROUTE_TIMEOUT_MS, attempt)
-  const isBusy = p.isLoadingRoute && !isStuck
+  const isBusy = p.isLoadingRoute
 
   const handleSubmit = () => {
     setAttempt((current) => current + 1)
@@ -195,13 +193,9 @@ function PlanSubmit({ p }) {
   return (
     <div className="space-y-2">
       <SheetMessages p={p} />
-      {isStuck ? (
-        <Notice tone="error">Serwer nie odpowiada. Punkty zostały na mapie. Sprawdź internet i spróbuj ponownie.</Notice>
-      ) : (
-        isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>
-      )}
+      {isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>}
       <PrimaryAction onClick={handleSubmit} disabled={isBusy}>
-        {isBusy ? 'Wyznaczanie…' : isStuck ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
+        {isBusy ? 'Wyznaczanie…' : p.canRetryRoute ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
         {!isBusy && <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" />}
       </PrimaryAction>
     </div>

@@ -37,27 +37,28 @@ async function planRoute(page: Page, isMobile: boolean) {
 }
 
 test.describe('serwer tras milczy', () => {
-  test.skip(({ isMobile }) => isMobile, 'telefon ma własny przycisk ponowienia')
+  // Mapa bez kafelków ma w testach własny komunikat, dlatego szukamy po treści.
+  const serverAlert = (page: Page) => page.getByRole('alert').filter({ hasText: 'Serwer nie odpowiada' })
 
-  test('trasa: oczekiwanie, błąd i ponowienie', async ({ page }) => {
+  test('trasa: oczekiwanie, błąd i ponowienie', async ({ page, isMobile }) => {
     await page.clock.install()
     await page.route('**/api/route', silence)
-    await planRoute(page, false)
+    await planRoute(page, isMobile)
     await page.clock.runFor(9_000)
-    await expect(page.getByText('Serwer mógł się uśpić')).toBeVisible()
+    await expect(page.getByText(isMobile ? 'Jeszcze liczymy' : 'Serwer mógł się uśpić')).toBeVisible()
     // Uśpiony serwer potrzebuje ok. 30 s na start i do 45 s na trasę.
     await page.clock.runFor(70_000)
-    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(serverAlert(page)).toHaveCount(0)
     await page.clock.runFor(15_000)
-    const alert = page.getByRole('alert')
-    await expect(alert).toContainText('Serwer nie odpowiada')
+    await expect(serverAlert(page)).toBeVisible()
     await page.unroute('**/api/route')
-    await alert.getByRole('button', { name: 'Spróbuj ponownie' }).click()
-    await expect(button(page, 'Nawiguj')).toBeVisible()
-    await expect(alert).toHaveCount(0)
+    await (isMobile ? page : serverAlert(page)).getByRole('button', { name: 'Spróbuj ponownie' }).last().click()
+    await expect(button(page, isMobile ? /^Zapisz trasę/ : 'Nawiguj')).toBeVisible()
+    await expect(serverAlert(page)).toHaveCount(0)
   })
 
-  test('pętla: błąd i ponowienie', async ({ page }) => {
+  test('pętla: błąd i ponowienie', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'telefon sprawdza test trasy')
     await page.clock.install()
     await page.route('**/api/loop', silence)
     await openPlanner(page)
@@ -66,11 +67,12 @@ test.describe('serwer tras milczy', () => {
     await button(page, 'Wygeneruj pętlę').click()
     await page.clock.runFor(106_000)
     await page.unroute('**/api/loop')
-    await page.getByRole('alert').getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await serverAlert(page).getByRole('button', { name: 'Spróbuj ponownie' }).click()
     await expect(button(page, 'Nawiguj')).toBeVisible()
   })
 
-  test('szukanie adresu kończy się błędem, a przycisk wraca', async ({ page }) => {
+  test('szukanie adresu kończy się błędem, a przycisk wraca', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'przycisk jest tylko na komputerze')
     await page.clock.install()
     await page.route('**/api/geocode?*', silence)
     await openPlanner(page)
@@ -78,7 +80,7 @@ test.describe('serwer tras milczy', () => {
     await button(page, 'Szukaj').first().click()
     await expect(button(page, '...')).toBeDisabled()
     await page.clock.runFor(76_000)
-    await expect(page.getByRole('alert').filter({ hasText: 'Serwer nie odpowiada' }).first()).toBeVisible()
+    await expect(serverAlert(page).first()).toBeVisible()
     await expect(button(page, '...')).toHaveCount(0)
   })
 })
@@ -217,7 +219,7 @@ test.describe('zapis trasy', () => {
     await planRoute(page, false)
     await button(page, /^Więcej akcji/).click()
     await button(page, 'Na telefon').click()
-    await expect(page.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    await expect(page.getByRole('alert').filter({ hasText: 'nie wiemy, czy trasa się zapisała' })).toBeVisible()
     await button(page, 'Na telefon').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     expect(rows.size).toBe(1)
