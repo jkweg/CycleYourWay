@@ -74,12 +74,14 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | w toku |
-| I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. | do zrobienia |
+| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | PR #25, sprawdzony |
+| I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. Gotowy opis: `docs/IOS.md`, rozdział 4. Zrobić po scaleniu #20 i #24, bo dotyka `RideView.jsx` i `App.jsx`. Odbiór wymaga prawdziwego iPhone'a na ok. godzinę. | do zrobienia |
 
 ## Etap 2. Aplikacja na iPhone'a
 
 Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
+
+Rozpoznanie I1 (`docs/IOS.md`, rozdziały 7 i 9) proponuje zmiany: przed I3 przejście na Capacitor 9 osobnym PR-em, minimum iOS 16, Xcode 27 (Apple wymaga SDK iOS 27 od kwietnia 2027) i wewnętrzny TestFlight zaraz po I4. Tabela niżej pokazuje pierwotny plan do czasu decyzji.
 
 **Potrzebne od właściciela:** konto Apple Developer (płatne co roku), iPhone do testów albo ktoś z iPhone'em. Projekt powstaje na Windowsie, więc budowanie musi iść przez maszynę z macOS w chmurze, np. GitHub Actions.
 
@@ -98,6 +100,7 @@ Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
 | Pytanie | Rekomendacja | Decyzja |
 | --- | --- | --- |
 | Czy skrócić intro? (W4) | Tak, do ok. 1,2 s. To największy pojedynczy zysk przy pierwszej wizycie, a animacja zostaje. | |
+| Czy przed aplikacją na iPhone'a przejść na Capacitor 9? (przed I3, nie teraz) | Tak. Wsparcie wersji 8 kończy się 30.05.2027. Koszt: ponowny test Androida i koniec obsługi Androida 7. | |
 | Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | Na razie nie (22.12.2026). Wrócimy do tego, gdy będzie potrzeba. |
 | Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
 
