@@ -35,30 +35,31 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
 | W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | gotowe 22.12.2026 |
-| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | część 1: PR #24, u Kontroli; część 2 po scaleniu #24 |
+| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | część 1 gotowa 22.12.2026; część 2 po W15 |
 | W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | gotowe 22.12.2026 |
 | W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
-| W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | w toku |
-| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | PR #18, sprawdzony |
+| W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | PR #27 |
+| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | gotowe 22.12.2026 |
 | W7 | **Szybsza mapa.** Wcześniejsze połączenie z MapTilerem i wczytanie kodu planera, zanim użytkownik kliknie (np. gdy strona główna jest bezczynna). Cel: poniżej 3 s. | do zrobienia |
 | W8 | **Strażnik rozmiaru.** Krok w CI, który nie przepuszcza PR, gdy główna paczka przekroczy ustalony limit. | do zrobienia |
 | W9 | **API.** Po etapie 0 zmierzyć czas wyznaczenia trasy i pętli, także po dłuższej bezczynności serwera. Zaproponować poprawki z liczbami. | do zrobienia |
 | W10 | **Wyjątek mapy przy szybkim „Jedź”.** Na telefonie kliknięcie „Jedź” w trakcie przybliżania mapy sporadycznie wywołuje błąd Leaflet `_leaflet_pos` (`PlannerMap.jsx`), choć jazda trwa dalej. Znalezione przy K1. Warunek: test, który wywołuje ten błąd przed poprawką i przechodzi po niej. Zrobić po W2. | do zrobienia |
-| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | PR #20, u Kontroli |
+| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | gotowe 22.12.2026 |
 | W12 | **Późniejszy start service workera.** Po W1 pierwsza wizyta pobiera w tle ok. 180 kB więcej. Zacząć to pobieranie dopiero po intro i zmierzyć przed i po. Przy okazji: po pierwszej wizycie fonty nie trafiają do pamięci service workera, dopiero po drugiej. Mają tam być od razu, bez podwójnego pobierania. Stroną startową offline ma być tylko strona główna: dziś zapisuje się każda otwarta strona, także `/privacy` i `/terms`, które po U6 mają własny HTML. | do zrobienia |
 | W13 | **Supabase bez zbędnych części.** Główna paczka zawiera nieużywane moduły Supabase (realtime, storage, functions); szacowany zysk ok. 20 kB gzip. Zmiana dotyczy `supabaseClient.ts`, czyli logowania, więc osobny PR po części 2 zadania W2 i dokładne sprawdzenie logowania, zapisu, udostępniania i odzyskiwania hasła. | do zrobienia |
 | W14 | **Lżejsze zgłaszanie błędów.** `lib/monitoring.ts` pobiera całe Sentry (ok. 156 kB gzip) przy każdym błędzie, nawet gdy zgłaszanie jest wyłączone. Bez ustawionego adresu nie pobierać nic, a z nim tylko potrzebne funkcje (szacunek: 29 kB) i po wczytaniu strony. Włączenie zgłaszania na produkcji to osobna decyzja właściciela. | do zrobienia |
+| W15 | **Niestabilne testy jazdy w WebKit.** Po połączeniu W11 i K2 testy `e2e/ride-tabs.spec.ts` w WebKit raz przechodzą, raz nie: brakuje jednego, najnowszego punktu śladu. Ustalić, czy winny jest test, czy aplikacja, i naprawić bez osłabiania testu. Warunek: 20 powtórzeń każdego testu w WebKit bez błędu. Blokuje scalanie kolejnych PR-ów. | w toku, pilne |
 
 ### Wygląd i interfejs (rola: Interfejs)
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| U1 | **Gdy coś nie działa.** Produkcja jest teraz idealnym poligonem: przejść wszystkie ścieżki bez API i bazy, a potem dać każdej czytelny komunikat, możliwość ponowienia i brak wiecznego ładowania. | PR #21, u Kontroli i do obejrzenia przez właściciela |
+| U1 | **Gdy coś nie działa.** Produkcja jest teraz idealnym poligonem: przejść wszystkie ścieżki bez API i bazy, a potem dać każdej czytelny komunikat, możliwość ponowienia i brak wiecznego ładowania. | gotowe 22.12.2026 |
 | U2 | **Planer na komputer.** Doprowadzić panel boczny, formularz i pasek szczegółów do poziomu wersji mobilnej, na wspólnych kontrolkach. Ma zostać spokojny i minimalistyczny. Zacząć po W2, bo dotyka tych samych plików. | do zrobienia |
 | U3 | **Drobiazgi widoczne na ekranach.** Strzałka „↗” wyświetla się na części telefonów jako niebieska emotikona; podwójny tytuł „Profil wysokości / Profil wysokościowy”; ucięte opisy osi wykresu; standardowa niebieska pinezka zamiast znacznika marki; różne nazwy tego samego („wznios”, „podjazdy”, „w górę”). | do zrobienia |
 | U4 | **Tablet i nietypowe okna.** 768–1024 px, telefon poziomo, niskie okna na komputerze. Nic nie nachodzi i nic się nie ucina. | do zrobienia |
 | U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. | do zrobienia |
-| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | PR #23, u Kontroli i do obejrzenia przez właściciela |
+| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | gotowe 22.12.2026 |
 | U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | PR #26, czeka na decyzję właściciela (propozycje A, B, C), potem Kontrola |
 | U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. | do zrobienia |
 
@@ -67,14 +68,14 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
 | K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | gotowe 22.12.2026 |
-| K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | PR #19 |
+| K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | gotowe 22.12.2026 |
 | K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | gotowe 22.12.2026 |
 
 ### Przygotowanie do iPhone'a (rola: iOS)
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | PR #25, sprawdzony |
+| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | gotowe 22.12.2026 |
 | I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. Gotowy opis: `docs/IOS.md`, rozdział 4. Zrobić po scaleniu #20 i #24, bo dotyka `RideView.jsx` i `App.jsx`. Odbiór wymaga prawdziwego iPhone'a na ok. godzinę. | do zrobienia |
 
 ## Etap 2. Aplikacja na iPhone'a
