@@ -26,10 +26,15 @@ import ChunkFallback from '../components/ChunkFallback'
 import SavedRoutes from '../SavedRoutes'
 import { CLIMB_PREFERENCES, RIDE_STYLES } from '../lib/routePreferences'
 import { getElevationGainMeters } from '../lib/routeStats'
+import { Notice } from '../components/ui/controls'
+import { useWaitedFor } from '../lib/useWaitedFor'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
 const ElevationChart = lazy(() => import('../ElevationChart'))
 
+// The API may work on a route for up to 45 s and on a loop for up to 60 s.
+const ROUTE_WAIT_LIMIT_MS = 50_000
+const LOOP_WAIT_LIMIT_MS = 65_000
 const LOOP_PRESETS = [20, 40, 60, 100]
 // Map space taken by the floating top bar; the bottom inset is the sheet's live height.
 const MAP_TOP_INSET = 120
@@ -171,6 +176,36 @@ function SheetMessages({ p }) {
           {p.saveSuccessMessage}
         </p>
       )}
+    </div>
+  )
+}
+
+// Submit button with everything about the request next to it, always in view.
+function PlanSubmit({ p }) {
+  const isLoop = p.routeMode === 'Loop'
+  const [attempt, setAttempt] = useState(0)
+  const isSlow = useWaitedFor(p.isLoadingRoute, 8000, attempt)
+  const isStuck = useWaitedFor(p.isLoadingRoute, isLoop ? LOOP_WAIT_LIMIT_MS : ROUTE_WAIT_LIMIT_MS, attempt)
+  const isBusy = p.isLoadingRoute && !isStuck
+
+  const handleSubmit = () => {
+    setAttempt((current) => current + 1)
+    if (isLoop) p.handleLoopSubmit()
+    else p.handleRouteSubmit()
+  }
+
+  return (
+    <div className="space-y-2">
+      <SheetMessages p={p} />
+      {isStuck ? (
+        <Notice tone="error">Serwer nie odpowiada. Punkty zostały na mapie. Sprawdź internet i spróbuj ponownie.</Notice>
+      ) : (
+        isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>
+      )}
+      <PrimaryAction onClick={handleSubmit} disabled={isBusy}>
+        {isBusy ? 'Wyznaczanie…' : isStuck ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
+        {!isBusy && <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" />}
+      </PrimaryAction>
     </div>
   )
 }
@@ -808,16 +843,9 @@ function MobilePlanner({ p, sheet, setSheet }) {
                   </div>
                 )}
               </div>
-              <SheetMessages p={p} />
             </div>
             <div className={`shrink-0 px-4 pt-2 ${bottomPad}`}>
-              <PrimaryAction
-                onClick={p.routeMode === 'Loop' ? p.handleLoopSubmit : p.handleRouteSubmit}
-                disabled={p.isLoadingRoute}
-              >
-                {p.isLoadingRoute ? 'Wyznaczanie…' : p.routeMode === 'Loop' ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
-                {!p.isLoadingRoute && <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" />}
-              </PrimaryAction>
+              <PlanSubmit p={p} />
             </div>
           </section>
         )}

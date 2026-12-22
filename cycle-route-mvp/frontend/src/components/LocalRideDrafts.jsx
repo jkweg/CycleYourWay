@@ -9,6 +9,7 @@ import {
 } from '../lib/rideDraftStore'
 import { clearAddressHistory, readAddressHistory } from '../lib/addressHistory'
 import { captureException } from '../lib/monitoring'
+import { Notice } from './ui/controls'
 
 const STATUS_LABELS = {
   active: 'Przerwana w trakcie',
@@ -42,6 +43,8 @@ function LocalRideDrafts({ userId, onOpenDraft }) {
   const [drafts, setDrafts] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [confirmId, setConfirmId] = useState(null)
   const [historyCount, setHistoryCount] = useState(() => readAddressHistory().length)
 
@@ -55,7 +58,7 @@ function LocalRideDrafts({ userId, onOpenDraft }) {
       })
       .catch((loadError) => {
         captureException(loadError, { where: 'listLocalRideDrafts' })
-        if (!cancelled) setError('Nie udało się odczytać jazd zapisanych na tym urządzeniu.')
+        if (!cancelled) setLoadFailed(true)
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -63,7 +66,13 @@ function LocalRideDrafts({ userId, onOpenDraft }) {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, attempt])
+
+  const handleRetry = () => {
+    setLoadFailed(false)
+    setIsLoading(true)
+    setAttempt((current) => current + 1)
+  }
 
   const handleDelete = async (sessionId) => {
     if (confirmId !== sessionId) {
@@ -88,10 +97,18 @@ function LocalRideDrafts({ userId, onOpenDraft }) {
         sieci. Znikają po zapisaniu na koncie albo po {RIDE_DRAFT_RETENTION_DAYS} dniach.
       </p>
 
-      {error && <p className="mt-3 rounded-2xl bg-[#FDE7DF] px-3 py-2 text-sm text-[#6E1C12]">{error}</p>}
+      {error && (
+        <Notice tone="error" className="mt-3">
+          {error}
+        </Notice>
+      )}
 
       {isLoading ? (
         <div className="mt-3 h-14 animate-pulse rounded-2xl bg-vanilla-deep" />
+      ) : loadFailed ? (
+        <Notice tone="error" className="mt-3" onRetry={handleRetry}>
+          Nie udało się odczytać jazd zapisanych na tym urządzeniu.
+        </Notice>
       ) : drafts.length === 0 ? (
         <p className="mt-3 text-sm text-[#6B4E3D]">Brak niewysłanych jazd.</p>
       ) : (

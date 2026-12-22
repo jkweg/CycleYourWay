@@ -5,14 +5,42 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Text font of the first screen, preloaded on the web only: the Android app has it
+         on the device and may not use it at start. Vite swaps the path for the hashed file. -->
+    <link
+      id="text-font"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="./node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2"
+    />
+    <script>
+      if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
+        document.getElementById('text-font').rel = 'preload'
+      }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#FC6C26" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Cycle Your Way" />
-    <meta name="description" content="Planuj trasy rowerowe i nawiguj nimi na telefonie." />
-    <title>Cycle Your Way - planer i nawigacja rowerowa</title>
+    <!-- Texts come from src/lib/pageMeta.ts. The build copies this file for the documents and swaps them. -->
+    <meta name="description" content="Zaplanuj trasę rowerową z punktu A do B albo pętlę od 5 do 200 km. Dopasuj ją do roweru, sprawdź profil wysokości i jedź z nawigacją głosową." />
+    <title>Cycle Your Way: planer tras rowerowych i nawigacja</title>
+    <link rel="canonical" href="https://www.cycleyourway.pl/" />
+    <!-- No og:url: a link to a shared route has to keep its own address. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cycle Your Way" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:title" content="Cycle Your Way: planer tras rowerowych i nawigacja" />
+    <meta property="og:description" content="Zaplanuj trasę rowerową z punktu A do B albo pętlę od 5 do 200 km. Dopasuj ją do roweru, sprawdź profil wysokości i jedź z nawigacją głosową." />
+    <meta property="og:image" content="https://www.cycleyourway.pl/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Napis „Wybierz przejazd” i telefon z trasą rowerową na mapie" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       html,
       body {
