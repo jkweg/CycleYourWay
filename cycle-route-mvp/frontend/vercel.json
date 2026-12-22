@@ -1,41 +1,30 @@
 {
-
   "buildCommand": "npm run build",
-
   "outputDirectory": "dist",
-
   "framework": "vite",
-
-  "headers": [
-
+  "routes": [
     {
-
-      "source": "/.well-known/assetlinks.json",
-
-      "headers": [
-
-        { "key": "Content-Type", "value": "application/json" },
-
-        { "key": "Cache-Control", "value": "public, max-age=300" }
-
-      ]
-
-    }
-
-  ],
-
-  "rewrites": [
-
+      "src": "/\\.well-known/assetlinks\\.json",
+      "headers": {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=300"
+      },
+      "continue": true
+    },
     {
-
-      "source": "/((?!\\.well-known/).*)",
-
-      "destination": "/index.html"
-
+      "src": "/assets/.*",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
+    {
+      "src": "/assets/.*",
+      "status": 404,
+      "headers": { "Cache-Control": "no-store" }
+    },
+    {
+      "src": "/(?!\\.well-known/).*",
+      "dest": "/index.html"
     }
-
   ]
-
 }
-
-

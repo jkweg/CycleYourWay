@@ -1,6 +1,7 @@
 // Minimalny service worker — instalacja PWA + app-shell.
 // NIE cache'ujemy odpowiedzi API / Supabase (dane tras muszą być zawsze świeże).
-const CACHE = 'cyw-shell-v4'
+// v5: v4 mogło zapisać HTML pod adresem brakującego pliku z /assets/ (serwer odpowiadał 200).
+const CACHE = 'cyw-shell-v5'
 const APP_SHELL = [
   '/',
   '/index.html',
