@@ -20,7 +20,7 @@ const STEPS = [
   },
 ]
 
-// Torn paper edge between the hero and the scene.
+// Torn paper edge between the hero and the scene, in the hero's colour with its grain.
 const TORN_EDGE =
   'M0 0 H1440 V34 L1404 46 L1370 30 L1322 52 L1281 36 L1236 58 L1190 40 L1150 56 L1101 34 L1062 50 L1010 38 L968 60 L921 42 L880 54 L834 32 L790 52 L741 40 L700 58 L652 36 L611 52 L560 34 L519 56 L470 40 L428 54 L380 32 L338 50 L290 38 L250 58 L202 40 L160 52 L112 34 L70 50 L30 38 L0 52 Z'
 
@@ -36,10 +36,9 @@ function Scene({ progress, still }) {
     [0, 1],
     still ? ['translateY(0%)', 'translateY(0%)'] : ['translateY(-20%)', 'translateY(150%)']
   )
-  const rider = useTransform(
-    progress,
-    [0, 1],
-    still ? ['translateX(42vw)', 'translateX(42vw)'] : ['translateX(-14vw)', 'translateX(92vw)']
+  // From just off the left edge to just inside the right one, whatever the bike's width.
+  const rider = useTransform(progress, (value) =>
+    still ? 'translateX(42vw)' : `translateX(calc(${(value * 98).toFixed(2)}vw - 100%))`
   )
 
   return (
@@ -59,8 +58,7 @@ function Scene({ progress, still }) {
       >
         <path
           d="M0 400 V250 L170 120 L300 210 L460 70 L640 230 L790 110 L960 240 L1120 90 L1300 220 L1460 120 L1640 250 L1870 140 V400 Z"
-          fill="#F2A36A"
-          opacity="0.75"
+          fill="#F5AA70"
         />
       </motion.svg>
       <motion.svg
@@ -73,12 +71,13 @@ function Scene({ progress, still }) {
           d="M0 360 V210 C 160 120 300 230 470 160 S 760 70 930 170 S 1240 250 1420 140 S 1760 110 2016 190 V360 Z"
           fill="#E05518"
         />
-        <g fill="#C94A12" opacity="0.7">
+        {/* Bases sit just below the ridge line, so no tree hangs in the air. */}
+        <g fill="#D04D14">
           <path d="M240 190 l14 -46 l14 46 Z" />
           <path d="M262 196 l11 -36 l11 36 Z" />
-          <path d="M1180 200 l14 -46 l14 46 Z" />
-          <path d="M1204 206 l11 -34 l11 34 Z" />
-          <path d="M1600 170 l14 -44 l14 44 Z" />
+          <path d="M1180 242 l14 -46 l14 46 Z" />
+          <path d="M1204 246 l11 -34 l11 34 Z" />
+          <path d="M1600 130 l14 -44 l14 44 Z" />
         </g>
       </motion.svg>
       <motion.svg
@@ -170,7 +169,8 @@ function RideStory() {
   }
 
   return (
-    <section id="journey" ref={sectionRef} aria-labelledby="journey-title" className="relative h-[320svh] scroll-mt-0">
+    <section id="journey" ref={sectionRef} aria-labelledby="journey-title" className="relative h-[320svh] scroll-mt-0 bg-ink">
+      {/* bg-ink continues the road when the phone's address bar hides and the screen outgrows 100svh. */}
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <Scene progress={scrollYProgress} />
         <svg
@@ -179,7 +179,7 @@ function RideStory() {
           viewBox="0 0 1440 60"
           preserveAspectRatio="none"
         >
-          <path d={TORN_EDGE} fill="#FFF4D6" />
+          <path d={TORN_EDGE} fill="#F6EACD" />
         </svg>
 
         <div className="relative z-[3] mx-auto flex h-full max-w-7xl flex-col px-5 pt-[14svh] md:px-10">
@@ -187,7 +187,7 @@ function RideStory() {
           <h2 id="journey-title" className="sr-only">
             Jak to działa
           </h2>
-          <div className="relative mt-4 h-[46svh] max-w-xl" aria-live="polite">
+          <div className="relative mt-4 h-[46svh] max-w-xl max-md:mr-12" aria-live="polite">
             <AnimatePresence mode="popLayout" initial={false}>
               <StepText step={STEPS[active]} />
             </AnimatePresence>
@@ -196,15 +196,16 @@ function RideStory() {
 
         <nav
           aria-label="Kroki"
-          className="absolute right-5 top-1/2 z-[3] flex -translate-y-1/2 flex-col gap-3 md:right-10"
+          className="absolute right-5 top-1/2 z-[3] flex -translate-y-1/2 flex-col md:right-10"
         >
           {STEPS.map((step, index) => (
             <button
               key={step.n}
               type="button"
               onClick={() => jumpTo(index)}
+              aria-label={step.title}
               aria-current={active === index ? 'step' : undefined}
-              className="press group flex items-center justify-end gap-3 text-right"
+              className="press group flex min-h-11 min-w-11 items-center justify-end gap-3 text-right"
             >
               <span
                 className={`hidden text-sm font-semibold transition-opacity duration-200 md:inline ${
@@ -215,7 +216,7 @@ function RideStory() {
               </span>
               <span
                 className={`block h-3 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out)] ${
-                  active === index ? 'w-8 bg-ink' : 'w-3 bg-ink/30'
+                  active === index ? 'w-8 bg-ink' : 'w-3 bg-ink/60'
                 }`}
               />
             </button>

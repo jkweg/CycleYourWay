@@ -173,8 +173,8 @@ function HeroPoster({ onStartPlanning }) {
 
         {/* Copy bottom-left, round CTA bottom-right. */}
         <div className="relative z-20 mt-8 flex flex-col gap-8 lg:absolute lg:inset-x-10 lg:top-[calc(var(--hero-phone-top)_+_7.5rem)] lg:mt-0 lg:flex-row lg:items-end lg:justify-between">
-          <div className="cyw-pop flex max-w-[360px] flex-col gap-5" style={{ '--d': '700ms' }}>
-            <p className="text-lg leading-relaxed text-ink-muted">
+          <div className="cyw-pop flex max-w-[360px] flex-col gap-5 lg:relative lg:top-6" style={{ '--d': '700ms' }}>
+            <p className="text-lg leading-relaxed text-ink-muted lg:max-[1100px]:text-base">
               Pętle od 5 do 200 km i trasy z punktu A do B — dopasowane do Twojego roweru. Potem nawigacja głosowa
               prowadzi zakręt po zakręcie.
             </p>
@@ -190,7 +190,7 @@ function HeroPoster({ onStartPlanning }) {
               <button
                 type="button"
                 onClick={scrollToJourney}
-                className="press min-h-14 rounded-full border-[1.5px] border-ink/15 px-6 text-[17px] font-semibold text-ink hover:border-ink/40"
+                className="press min-h-14 rounded-full border-[1.5px] border-ink/15 px-6 text-[17px] lg:max-[1100px]:px-5 font-semibold text-ink hover:border-ink/40"
               >
                 Jak to działa
               </button>

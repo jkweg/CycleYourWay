@@ -72,41 +72,49 @@ function PhoneMap({ start }) {
   )
 }
 
-/** A phone showing the planner: map up top, the route card below. */
+/**
+ * A phone showing the planner: map up top, the route card below.
+ * Everything is sized in em and 1em is 4% of the phone's width, so the whole
+ * screen scales as one picture instead of wrapping on narrow phones.
+ */
 function PhoneMock({ className = '' }) {
   const [start, setStart] = useState(false)
   useEffect(() => onIntroDone(() => setStart(true)), [])
 
   return (
-    <div
-      className={`relative aspect-[300/610] rounded-[46px] bg-ink p-[9px] shadow-[0_50px_90px_-20px_rgba(42,26,18,0.55),0_0_0_1px_rgba(42,26,18,0.08)] ${className}`}
-    >
-      <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-[#EFE3C4]">
-        <div className="absolute inset-x-0 top-0 h-[66%]">
-          <PhoneMap start={start} />
-          <span className="absolute left-1/2 top-2.5 h-6 w-24 -translate-x-1/2 rounded-full bg-ink" />
-          <span className="absolute left-3.5 top-12 rounded-full bg-burnt-orange px-2.5 py-1 text-[11px] font-bold text-ink">Pętla · Gravel</span>
-        </div>
-        <div className="absolute inset-x-0 bottom-0 flex h-[37%] flex-col gap-2.5 rounded-t-[22px] bg-vanilla px-4 pt-2 shadow-[0_-10px_24px_rgba(42,26,18,0.18)]">
-          <span className="mx-auto h-1 w-8 rounded-full bg-sand" />
-          <div className="flex items-end justify-between">
-            <p className="font-serif text-[30px] font-semibold leading-none text-ink">
-              42,3<span className="text-[13px] font-medium"> km</span>
-            </p>
-            <p className="text-right text-[11px] leading-tight text-[#6B4E3D]">
-              <strong className="block text-[13px] text-ink">2 h 05</strong>czas
-            </p>
-            <p className="text-right text-[11px] leading-tight text-[#6B4E3D]">
-              <strong className="block text-[13px] text-ink">↗ 380 m</strong>podjazdy
-            </p>
+    <div className={`[container-type:inline-size] ${className}`}>
+      <div className="relative aspect-[300/610] rounded-[4.6em] bg-ink p-[0.9em] text-[length:4cqw] shadow-[0_50px_90px_-20px_rgba(42,26,18,0.55),0_0_0_1px_rgba(42,26,18,0.08)]">
+        <div className="relative h-full w-full overflow-hidden rounded-[3.8em] bg-[#EFE3C4]">
+          <div className="absolute inset-x-0 top-0 h-[66%]">
+            <PhoneMap start={start} />
+            <span className="absolute left-1/2 top-[1em] h-[2.4em] w-[9.6em] -translate-x-1/2 rounded-full bg-ink" />
+            <span className="absolute left-[1.4em] top-[4.8em] rounded-full bg-burnt-orange px-[1em] py-[0.4em] leading-[1.6]">
+              <span className="block text-[1.1em] font-bold text-ink">Pętla · Gravel</span>
+            </span>
           </div>
-          <svg aria-hidden="true" className="h-8 w-full" viewBox="0 0 256 32" preserveAspectRatio="none">
-            <path d="M0 28 C 20 26 30 16 52 18 S 88 6 110 9 S 150 24 176 17 S 220 3 256 6 L 256 32 L 0 32 Z" fill="rgba(252,108,38,0.18)" />
-            <path d="M0 28 C 20 26 30 16 52 18 S 88 6 110 9 S 150 24 176 17 S 220 3 256 6" fill="none" stroke="#E05518" strokeWidth="2" />
-          </svg>
-          <span className="mt-auto mb-4 flex h-10 items-center justify-center gap-1.5 rounded-full bg-burnt-orange text-[14px] font-bold text-ink">
-            <IconPlayerPlayFilled size={13} aria-hidden="true" /> Jedź
-          </span>
+          <div className="absolute inset-x-0 bottom-0 flex h-[37%] flex-col gap-[1em] rounded-t-[2.2em] bg-vanilla px-[1.6em] pt-[0.8em] shadow-[0_-10px_24px_rgba(42,26,18,0.18)]">
+            <span className="mx-auto h-[0.4em] w-[3.2em] shrink-0 rounded-full bg-sand" />
+            <div className="flex items-end justify-between whitespace-nowrap">
+              <p className="font-serif text-[3em] font-semibold leading-none text-ink">
+                42,3<span className="text-[0.433em] font-medium"> km</span>
+              </p>
+              <p className="text-right text-[1.1em] leading-tight text-[#6B4E3D]">
+                <strong className="block text-[1.18em] text-ink">2 h 05</strong>czas
+              </p>
+              <p className="text-right text-[1.1em] leading-tight text-[#6B4E3D]">
+                <strong className="block text-[1.18em] text-ink">↗ 380 m</strong>podjazdy
+              </p>
+            </div>
+            <svg aria-hidden="true" className="h-[3.2em] w-full shrink-0" viewBox="0 0 256 32" preserveAspectRatio="none">
+              <path d="M0 28 C 20 26 30 16 52 18 S 88 6 110 9 S 150 24 176 17 S 220 3 256 6 L 256 32 L 0 32 Z" fill="rgba(252,108,38,0.18)" />
+              <path d="M0 28 C 20 26 30 16 52 18 S 88 6 110 9 S 150 24 176 17 S 220 3 256 6" fill="none" stroke="#E05518" strokeWidth="2" />
+            </svg>
+            <span className="mb-[1.6em] mt-auto flex h-[4em] shrink-0 items-center justify-center rounded-full bg-burnt-orange">
+              <span className="flex items-center gap-[0.4em] text-[1.4em] font-bold text-ink">
+                <IconPlayerPlayFilled size="0.93em" aria-hidden="true" /> Jedź
+              </span>
+            </span>
+          </div>
         </div>
       </div>
     </div>
