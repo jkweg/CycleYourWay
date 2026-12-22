@@ -51,11 +51,14 @@ import { speakText, cancelSpeech } from './lib/tts'
 import { trackEvent } from './lib/monitoring'
 import { startRideTracking } from './lib/backgroundLocation'
 import { isNativePlatform } from './lib/platform'
-import { deleteRideDraft, getRideDraft, saveRideDraft } from './lib/rideDraftStore'
+import { deleteRideDraft, getRideDraft, hasRideEnded, saveRideDraft } from './lib/rideDraftStore'
+import { withTimeout } from './lib/withTimeout'
 
 const OFF_ROUTE_TRIGGER_MS = 15_000
 const OFF_ROUTE_MIN_DISTANCE_M = 90
 const RECALC_COOLDOWN_MS = 60_000
+// Browser storage can stop answering; the ride then goes on with what this tab remembers.
+const DRAFT_TIMEOUT_MS = 2000
 const MAX_ACCURACY_M = 45
 // Before the first good fix, still show a rough position (indoors, cold GPS).
 const MAX_FIRST_FIX_ACCURACY_M = 150
@@ -68,6 +71,9 @@ const CHEVRON_SPACING_M = 70
 const CHEVRON_MAX = 22
 // After a movement-based heading, ignore the compass for this long.
 const MOVEMENT_HEADING_HOLD_MS = 5000
+
+// The time between the last save and resuming is a break, not riding. Older drafts lack `savedAt`.
+const lastSavedAt = (runtime) => Math.min(runtime?.savedAt || Date.now(), Date.now())
 
 // Marker pozycji użytkownika. Ikonę tworzymy RAZ (zależnie tylko od tego,
 // czy znamy kierunek). Obrót strzałki ustawiamy potem bezpośrednio na
@@ -380,7 +386,7 @@ function RideView({
 
   useEffect(() => {
     if (!startedAtRef.current) startedAtRef.current = Date.now()
-    if (resumeDraft && !pausedAtRef.current) pausedAtRef.current = Date.now()
+    if (resumeDraft && !pausedAtRef.current) pausedAtRef.current = lastSavedAt(resumeDraft.runtime)
   }, [resumeDraft])
 
   const routeDraft = useMemo(() => ({
@@ -399,7 +405,7 @@ function RideView({
       .catch(() => undefined)
       .then(async () => {
         const record = { ...draft, updatedAt: draftSavedAtRef.current }
-        const kept = await saveRideDraft(record, { isNew: !draftSavedAtRef.current, isPaused: savePaused })
+        const kept = await withTimeout(saveRideDraft(record, { isPaused: savePaused }), DRAFT_TIMEOUT_MS)
         if (kept?.runtime === record.runtime) draftSavedAtRef.current = kept.updatedAt
         return kept
       })
@@ -418,6 +424,7 @@ function RideView({
       offRouteEvents: offRouteEventsRef.current,
       recalculations: recalculationsRef.current,
       maxSpeedMps: maxSpeedMpsRef.current,
+      savedAt: Date.now(),
     },
   }), [sessionId, ownerId, resumeDraft, routeDraft])
 
@@ -761,14 +768,15 @@ function RideView({
    * Returns false when the ride already ended there and this view has nothing to continue.
    */
   const catchUpWithStoredDraft = async () => {
-    await draftWriteRef.current.catch(() => undefined)
-    if (!draftSavedAtRef.current) return true
     let stored
     try {
-      stored = await getRideDraft(sessionId)
+      const read = draftWriteRef.current.catch(() => undefined).then(() => getRideDraft(sessionId))
+      stored = await withTimeout(read, DRAFT_TIMEOUT_MS)
     } catch {
       return true
     }
+    // The browser can lose the draft during the ride; what this tab remembers is then the only copy.
+    if (!stored && !hasRideEnded(sessionId)) return true
     if (!stored || stored.status === 'synced') {
       rideFinishedRef.current = true
       onExit()
@@ -785,7 +793,7 @@ function RideView({
     trackRef.current = track
     startedAtRef.current = runtime.startedAt || startedAtRef.current
     pausedMsRef.current = runtime.pausedMs || 0
-    if (pausedAtRef.current) pausedAtRef.current = Date.now()
+    if (pausedAtRef.current) pausedAtRef.current = lastSavedAt(runtime)
     offRouteEventsRef.current = runtime.offRouteEvents || 0
     recalculationsRef.current = runtime.recalculations || 0
     maxSpeedMpsRef.current = runtime.maxSpeedMps || 0
@@ -828,9 +836,8 @@ function RideView({
       return
     }
     rideFinishedRef.current = true
-    void draftWriteRef.current
-      .catch(() => undefined)
-      .then(() => deleteRideDraft(sessionId))
+    const removal = draftWriteRef.current.catch(() => undefined).then(() => deleteRideDraft(sessionId))
+    void withTimeout(removal, DRAFT_TIMEOUT_MS)
       .catch(() => undefined)
       .finally(() => onExit())
   }

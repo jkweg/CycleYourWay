@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   RIDE_DRAFT_RETENTION_DAYS,
   canRestoreRideDraft,
   createRideSessionId,
+  forgetOldEndedRides,
+  hasRideEnded,
   isRideDraftExpired,
+  markRideEnded,
   pickRideDraft,
   rideDraftExpiresAt,
 } from './rideDraftStore'
@@ -49,6 +52,47 @@ describe('ride draft retention', () => {
     expect(isRideDraftExpired(draft(0, 'synced'), now)).toBe(true)
     expect(isRideDraftExpired({ sessionId: 'x', status: 'active' }, now)).toBe(true)
     expect(isRideDraftExpired({ ...draft(0), updatedAt: 'garbage' }, now)).toBe(true)
+  })
+})
+
+describe('marks of ended rides', () => {
+  const day = 24 * 60 * 60 * 1000
+  const now = Date.parse('2026-10-07T12:00:00Z')
+  afterEach(() => vi.unstubAllGlobals())
+
+  function stubStorage(items = {}) {
+    const hidden = (value) => ({ value, enumerable: false })
+    const localStorage = Object.defineProperties({ ...items }, {
+      getItem: hidden((key) => localStorage[key] ?? null),
+      setItem: hidden((key, value) => { localStorage[key] = value }),
+      removeItem: hidden((key) => { delete localStorage[key] }),
+    })
+    vi.stubGlobal('window', { localStorage })
+    return localStorage
+  }
+
+  it('remembers only the ride id and the time', () => {
+    const storage = stubStorage()
+    expect(hasRideEnded('one')).toBe(false)
+    markRideEnded('one', now)
+    expect(hasRideEnded('one')).toBe(true)
+    expect(hasRideEnded('two')).toBe(false)
+    expect({ ...storage }).toEqual({ 'cyw:ride-ended:one': String(now) })
+  })
+
+  it('forgets marks after the retention period and leaves other data alone', () => {
+    const storage = stubStorage({ loopDistanceKm: '20', 'cyw:ride-ended:broken': 'x' })
+    markRideEnded('old', now - 30.01 * day)
+    markRideEnded('recent', now - 29 * day)
+    forgetOldEndedRides(now)
+    expect(Object.keys(storage)).toEqual(['loopDistanceKm', 'cyw:ride-ended:recent'])
+  })
+
+  it('does not fail when storage is blocked', () => {
+    vi.stubGlobal('window', { get localStorage() { throw new Error('blocked') } })
+    expect(() => markRideEnded('one')).not.toThrow()
+    expect(() => forgetOldEndedRides()).not.toThrow()
+    expect(hasRideEnded('one')).toBe(false)
   })
 })
 
