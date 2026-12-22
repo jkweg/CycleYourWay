@@ -27,6 +27,9 @@ jobs:
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_ANON_KEY: test-anon-key
           VITE_API_URL: https://example.com
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+        timeout-minutes: 5
 
   backend:
     runs-on: ubuntu-latest
