@@ -8,6 +8,9 @@ import MapRouteDetailsBar from './MapRouteDetailsBar'
 import LoopDistanceControl from './LoopDistanceControl'
 import RoutePreferencesPanel from './RoutePreferencesPanel'
 import CollapsibleSection from './CollapsibleSection'
+import { Notice } from './ui/controls'
+import { SERVER_START_MESSAGE } from '../lib/userMessages'
+import { useWaitedFor } from '../lib/useWaitedFor'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
 
@@ -48,6 +51,7 @@ export default function DesktopPlanner({
   endPoint,
   endInput,
   isSearchingEnd,
+  searchingViaId,
   viaStops,
   routeExtrasOpen,
   setRouteExtrasOpen,
@@ -81,6 +85,7 @@ export default function DesktopPlanner({
   handleExportToGpx,
   handleExportToGoogleMaps,
   error,
+  canRetryRoute,
   handleMapClick,
   lockedPoint,
   userLocation,
@@ -95,6 +100,10 @@ export default function DesktopPlanner({
   selectedRouteSteepness,
   asphaltSharePercent,
 }) {
+  const isSearching = isSearchingStart || isSearchingEnd || Boolean(searchingViaId)
+  const isSlow = useWaitedFor(isLoadingRoute || isSearching, 8000, isLoadingRoute ? 'route' : 'address')
+  const isLoop = routeMode === 'Loop'
+
   const accountBar = (
     <div className="soft-panel rounded-xl border border-sand bg-[#FFF4D6] px-3 py-2 text-sm">
       {isAuthenticated ? (
@@ -349,9 +358,10 @@ export default function DesktopPlanner({
                         <button
                           type="button"
                           onClick={() => geocodeAddress('via', stop.id)}
-                          className="soft-button shrink-0 rounded-xl bg-ink px-3.5 py-2.5 text-sm font-semibold text-white"
+                          disabled={searchingViaId === stop.id}
+                          className="soft-button shrink-0 rounded-xl bg-ink px-3.5 py-2.5 text-sm font-semibold text-white disabled:bg-sand"
                         >
-                          Szukaj
+                          {searchingViaId === stop.id ? '...' : 'Szukaj'}
                         </button>
                       </div>
                     </div>
@@ -536,7 +546,8 @@ export default function DesktopPlanner({
                     <button
                       type="button"
                       onClick={handleOpenOnPhone}
-                      className="rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm font-semibold text-[#4a3226]"
+                      disabled={isSavingRoute}
+                      className="rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm font-semibold text-[#4a3226] disabled:opacity-60"
                     >
                       Na telefon
                     </button>
@@ -564,9 +575,12 @@ export default function DesktopPlanner({
 
         {plannerPanel === 'plan' && (
         <div className="shrink-0 px-4 pb-3 pt-0 md:px-6 md:pb-4">
-          {(isLoadingRoute || error || (!startPoint && !endPoint)) && (
+          {(isLoadingRoute || isSlow || error || (!startPoint && !endPoint)) && (
             <div className="px-0.5 text-sm text-stone-600">
-              {isLoadingRoute && <p className="font-medium text-[#4a3226]">Wyznaczanie trasy…</p>}
+              {isLoadingRoute && (
+                <p className="font-medium text-[#4a3226]">{isLoop ? 'Wyznaczanie pętli…' : 'Wyznaczanie trasy…'}</p>
+              )}
+              {isSlow && <Notice className="mt-2">{SERVER_START_MESSAGE}</Notice>}
               {!isLoadingRoute && !startPoint && routeMode === 'AtoB' && (
                 <p>Uzupełnij skąd i dokąd — albo zaznacz na mapie.</p>
               )}
@@ -576,7 +590,15 @@ export default function DesktopPlanner({
               {!isLoadingRoute && routeMode === 'Loop' && !startPoint && (
                 <p>Ustaw start pętli i dystans.</p>
               )}
-              {error && <p className="mt-1 font-medium text-rose-700">{error}</p>}
+              {error && (
+                <Notice
+                  tone="error"
+                  className="mt-2"
+                  onRetry={canRetryRoute ? (isLoop ? handleLoopSubmit : handleRouteSubmit) : undefined}
+                >
+                  {error}
+                </Notice>
+              )}
             </div>
           )}
           {!isLoadingRoute && !error && startPoint && endPoint && routeMode === 'AtoB' && (

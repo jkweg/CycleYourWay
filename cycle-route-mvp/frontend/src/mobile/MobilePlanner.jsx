@@ -28,13 +28,11 @@ import { CLIMB_PREFERENCES, RIDE_STYLES } from '../lib/routePreferences'
 import { getElevationGainMeters } from '../lib/routeStats'
 import { Notice } from '../components/ui/controls'
 import { useWaitedFor } from '../lib/useWaitedFor'
+import { LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MS } from '../lib/withTimeout'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
 const ElevationChart = lazy(() => import('../ElevationChart'))
 
-// The API may work on a route for up to 45 s and on a loop for up to 60 s.
-const ROUTE_WAIT_LIMIT_MS = 50_000
-const LOOP_WAIT_LIMIT_MS = 65_000
 const LOOP_PRESETS = [20, 40, 60, 100]
 // Map space taken by the floating top bar; the bottom inset is the sheet's live height.
 const MAP_TOP_INSET = 120
@@ -185,7 +183,7 @@ function PlanSubmit({ p }) {
   const isLoop = p.routeMode === 'Loop'
   const [attempt, setAttempt] = useState(0)
   const isSlow = useWaitedFor(p.isLoadingRoute, 8000, attempt)
-  const isStuck = useWaitedFor(p.isLoadingRoute, isLoop ? LOOP_WAIT_LIMIT_MS : ROUTE_WAIT_LIMIT_MS, attempt)
+  const isStuck = useWaitedFor(p.isLoadingRoute, isLoop ? LOOP_TIMEOUT_MS : ROUTE_TIMEOUT_MS, attempt)
   const isBusy = p.isLoadingRoute && !isStuck
 
   const handleSubmit = () => {

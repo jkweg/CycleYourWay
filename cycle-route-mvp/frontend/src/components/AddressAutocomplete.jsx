@@ -3,9 +3,9 @@ import { IconRefresh } from '@tabler/icons-react'
 import { API_BASE, fetchApi } from '../api'
 import { Spinner } from './ui/controls'
 import { pushAddressHistory, readAddressHistory } from '../lib/addressHistory'
-import { toUserMessage } from '../lib/userMessages'
+import { SERVER_START_MESSAGE, toUserMessage } from '../lib/userMessages'
 import { useWaitedFor } from '../lib/useWaitedFor'
-import { withTimeout } from '../lib/withTimeout'
+import { ADDRESS_TIMEOUT_MS, withTimeout } from '../lib/withTimeout'
 
 const SEARCH_ERROR = 'Nie udało się wyszukać adresu. Spróbuj ponownie albo wskaż miejsce na mapie.'
 const NO_RESULTS = 'Nie znaleziono takiego miejsca. Sprawdź pisownię albo dopisz miejscowość.'
@@ -63,7 +63,7 @@ function AddressAutocomplete({
           if (!response.ok) throw new Error(body?.error || '')
           return body
         }
-        const data = await withTimeout(search())
+        const data = await withTimeout(search(), ADDRESS_TIMEOUT_MS)
         if (controller.signal.aborted) return
 
         const nextSuggestions = data.results || []
@@ -198,7 +198,7 @@ function AddressAutocomplete({
 
       {typedHere && isSearching && isSlow && (
         <p role="status" className={`${MESSAGE_CLASS} text-ink-muted`}>
-          Szukanie trwa dłużej niż zwykle…
+          {SERVER_START_MESSAGE}
         </p>
       )}
       {typedHere && !isSearching && problem && (
