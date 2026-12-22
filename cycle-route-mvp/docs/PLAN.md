@@ -50,6 +50,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | W14 | **Lżejsze zgłaszanie błędów.** `lib/monitoring.ts` pobiera całe Sentry (ok. 156 kB gzip) przy każdym błędzie, nawet gdy zgłaszanie jest wyłączone. Bez ustawionego adresu nie pobierać nic, a z nim tylko potrzebne funkcje (szacunek: 29 kB) i po wczytaniu strony. Włączenie zgłaszania na produkcji to osobna decyzja właściciela. | do zrobienia |
 | W15 | **Niestabilne testy jazdy w WebKit.** Po połączeniu W11 i K2 testy `e2e/ride-tabs.spec.ts` w WebKit raz przechodzą, raz nie: brakuje jednego, najnowszego punktu śladu. Ustalić, czy winny jest test, czy aplikacja, i naprawić bez osłabiania testu. Warunek: 20 powtórzeń każdego testu w WebKit bez błędu. Blokuje scalanie kolejnych PR-ów. | w toku, pilne |
 | W16 | **Poprawki po W11.** (1) Gdy przeglądarka wyczyści dane w trakcie jazdy, „Zakończ” gubi ślad, który wciąż jest w pamięci. (2) Gdy baza przeglądarki nie odpowiada, „Zakończ” i „Wznów” nic nie robią. (3) Przerwa po zamknięciu karty dolicza się do czasu jazdy. Warunek: na każdy punkt test, który nie przechodzi przed poprawką. | do zrobienia, zaraz po W15 |
+| W17 | **Kadr mapy po otwarciu linku.** Na komputerze otwarcie `?share=` czasem ustawia mapę tak, że koniec trasy jest poza ekranem (6 na 20 otwarć, na telefonie 0 na 20). Błąd starszy niż W2. Warunek: 20 otwarć z rzędu z całą trasą na ekranie i test. Robi Interfejs po U8. | do zrobienia |
 
 ### Wygląd i interfejs (rola: Interfejs)
 
@@ -62,7 +63,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. | do zrobienia |
 | U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | gotowe 22.12.2026 |
 | U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | PR #26, czeka na decyzję właściciela (propozycje A, B, C), potem Kontrola |
-| U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. | do zrobienia |
+| U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. | w toku |
 
 ### Jakość (rola: Kontrola)
 
