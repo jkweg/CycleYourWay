@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
+import { IconRefresh } from '@tabler/icons-react'
 import { API_BASE, fetchApi } from '../api'
+import { Spinner } from './ui/controls'
 import { pushAddressHistory, readAddressHistory } from '../lib/addressHistory'
+import { toUserMessage } from '../lib/userMessages'
+import { useWaitedFor } from '../lib/useWaitedFor'
+import { withTimeout } from '../lib/withTimeout'
+
+const SEARCH_ERROR = 'Nie udało się wyszukać adresu. Spróbuj ponownie albo wskaż miejsce na mapie.'
+const NO_RESULTS = 'Nie znaleziono takiego miejsca. Sprawdź pisownię albo dopisz miejscowość.'
+
+// On a phone the message sits under the field. In the side panel it floats like the suggestions
+// while the field has focus, so the search button next to it keeps its height.
+const MESSAGE_CLASS =
+  'py-1.5 text-[13px] md:absolute md:z-40 md:mt-1.5 md:hidden md:w-full md:rounded-xl md:border md:border-sand ' +
+  'md:bg-cream md:px-3.5 md:shadow-lg md:group-focus-within:block'
 
 function AddressAutocomplete({
   id,
@@ -17,7 +31,13 @@ function AddressAutocomplete({
   const [isFetching, setIsFetching] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
   const [showHistory, setShowHistory] = useState(false)
+  const [problem, setProblem] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  // Search problems matter only for text typed here, not for values set by the
+  // map, GPS or a picked suggestion.
+  const [typedValue, setTypedValue] = useState(null)
   const wrapperRef = useRef(null)
+  const inputRef = useRef(null)
   const debounceRef = useRef(null)
 
   useEffect(() => {
@@ -27,36 +47,47 @@ function AddressAutocomplete({
       return undefined
     }
 
+    const controller = new AbortController()
     clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
       setIsFetching(true)
       setShowHistory(false)
+      setProblem(null)
       try {
-        const response = await fetchApi(
-          `${API_BASE}/api/geocode?address=${encodeURIComponent(query)}&limit=6&autocomplete=true`,
-        )
-        const data = await response.json()
-
-        if (!response.ok) {
-          setSuggestions([])
-          setIsOpen(false)
-          return
+        const search = async () => {
+          const response = await fetchApi(
+            `${API_BASE}/api/geocode?address=${encodeURIComponent(query)}&limit=6&autocomplete=true`,
+            { signal: controller.signal },
+          )
+          const body = await response.json()
+          if (!response.ok) throw new Error(body?.error || '')
+          return body
         }
+        const data = await withTimeout(search())
+        if (controller.signal.aborted) return
 
         const nextSuggestions = data.results || []
         setSuggestions(nextSuggestions)
         setIsOpen(nextSuggestions.length > 0)
         setActiveIndex(-1)
-      } catch {
+        if (nextSuggestions.length === 0) setProblem({ message: NO_RESULTS })
+      } catch (searchError) {
+        if (controller.signal.aborted) return
+        controller.abort()
         setSuggestions([])
         setIsOpen(false)
-      } finally {
+        setProblem({ message: toUserMessage(searchError, SEARCH_ERROR), canRetry: true })
         setIsFetching(false)
+      } finally {
+        if (!controller.signal.aborted) setIsFetching(false)
       }
     }, 320)
 
-    return () => clearTimeout(debounceRef.current)
-  }, [value])
+    return () => {
+      clearTimeout(debounceRef.current)
+      controller.abort()
+    }
+  }, [value, attempt])
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -75,6 +106,7 @@ function AddressAutocomplete({
     const nextHistory = pushAddressHistory(result)
     setHistory(nextHistory)
     onSelect(result)
+    setTypedValue(null)
     setSuggestions([])
     setIsOpen(false)
     setShowHistory(false)
@@ -113,6 +145,8 @@ function AddressAutocomplete({
 
   const handleChange = (nextValue) => {
     onChange(nextValue)
+    setTypedValue(nextValue)
+    setProblem(null)
     if (nextValue.trim().length < 2) {
       setSuggestions([])
       setIsOpen(false)
@@ -125,10 +159,14 @@ function AddressAutocomplete({
   const showHistoryDropdown =
     showHistory && history.length > 0 && value.trim().length < 2
   const showDropdown = showRemoteDropdown || showHistoryDropdown
+  const isSearching = isFetching && value.trim().length >= 2
+  const isSlow = useWaitedFor(isSearching, 5000, attempt)
+  const typedHere = typedValue === value && value.trim().length >= 2
 
   return (
-    <div ref={wrapperRef} className="relative min-w-0 flex-1">
+    <div ref={wrapperRef} className="group relative min-w-0 flex-1">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         autoComplete="off"
@@ -152,10 +190,35 @@ function AddressAutocomplete({
         aria-controls={showDropdown ? `${id}-suggestions` : undefined}
       />
 
-      {isFetching && value.trim().length >= 2 && (
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">
-          ...
+      {isSearching && (
+        <span className="pointer-events-none absolute right-3 top-4 text-stone-500">
+          <Spinner />
         </span>
+      )}
+
+      {typedHere && isSearching && isSlow && (
+        <p role="status" className={`${MESSAGE_CLASS} text-ink-muted`}>
+          Szukanie trwa dłużej niż zwykle…
+        </p>
+      )}
+      {typedHere && !isSearching && problem && (
+        <div role={problem.canRetry ? 'alert' : 'status'} className={`${MESSAGE_CLASS} font-medium`}>
+          <p className={problem.canRetry ? 'text-[#9A2A12]' : 'text-ink-muted'}>{problem.message}</p>
+          {problem.canRetry && (
+            <button
+              type="button"
+              onClick={() => {
+                inputRef.current?.focus()
+                setIsFetching(true)
+                setAttempt((current) => current + 1)
+              }}
+              className="press inline-flex h-11 items-center gap-1.5 text-sm font-bold text-ink underline-offset-4 hover:underline"
+            >
+              <IconRefresh size={16} stroke={2.2} aria-hidden="true" />
+              Szukaj ponownie
+            </button>
+          )}
+        </div>
       )}
 
       {showDropdown && (

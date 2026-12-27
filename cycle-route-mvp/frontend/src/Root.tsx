@@ -8,17 +8,15 @@ import TopRouteBar from './components/TopRouteBar.jsx'
 import { hasSeenIntro, markIntroSeen, signalIntroDone } from './lib/intro'
 import { isNativePlatform } from './lib/platform'
 import { setSystemBarsTone } from './lib/systemBars'
-import { LegalStandalone, type LegalDocType } from './components/LegalPage'
+import { applyPageMeta, pageFromPath } from './lib/pageMeta'
+import { LegalStandalone } from './components/LegalPage'
 
-function legalTypeFromPath(pathname: string): LegalDocType | null {
-  const path = (pathname || '').replace(/\/+$/, '') || '/'
-  if (path === '/privacy' || path === '/polityka-prywatnosci') return 'privacy'
-  if (path === '/terms' || path === '/regulamin') return 'terms'
-  return null
-}
+// Before the first render: App clears ?share= and ?ride= from the address later.
+applyPageMeta(window.location)
 
 export default function Root() {
-  const legalType = legalTypeFromPath(window.location.pathname)
+  const page = pageFromPath(window.location.pathname)
+  const legalType = page === 'home' ? null : page
   // Web: the full intro plays only on the first visit on this device.
   // Android app: the short launch animation plays on every cold start.
   const [native] = useState(isNativePlatform)

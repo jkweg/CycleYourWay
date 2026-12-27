@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test'
 
 const baseURL = 'http://127.0.0.1:4173'
+const screens = {
+  telefon: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  komputer: { viewport: { width: 1440, height: 900 } },
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -22,12 +26,18 @@ export default defineConfig({
   },
   use: {
     baseURL,
-    browserName: 'chromium',
     serviceWorkers: 'block',
-    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] },
   },
-  projects: [
-    { name: 'telefon', use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
-    { name: 'komputer', use: { viewport: { width: 1440, height: 900 } } },
-  ],
+  projects: (['chromium', 'webkit'] as const).flatMap(browserName =>
+    Object.entries(screens).map(([name, screen]) => ({
+      name: `${browserName}-${name}`,
+      use: {
+        ...screen,
+        browserName,
+        ...(browserName === 'chromium'
+          ? { launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] } }
+          : {}),
+      },
+    })),
+  ),
 })

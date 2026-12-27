@@ -1,4 +1,5 @@
 // Shared form pieces in the app's style (vanilla surfaces, ink and orange actions).
+import { IconRefresh } from '@tabler/icons-react'
 
 const BUTTON_TONES = {
   ink: 'bg-ink text-white hover:bg-ink-muted disabled:bg-sand disabled:text-white',
@@ -49,7 +50,11 @@ export function Field({ id, label, hint, error, className = '', ...inputProps })
   )
 }
 
-export function Notice({ tone = 'info', children, className = '' }) {
+/**
+ * @param {{ tone?: 'info' | 'success' | 'error' | 'warning', children?: any, className?: string,
+ *   onRetry?: () => void, retryLabel?: string }} props
+ */
+export function Notice({ tone = 'info', children, className = '', onRetry, retryLabel = 'Spróbuj ponownie' }) {
   const tones = {
     info: 'border-[#EFE0BC] bg-white text-ink',
     success: 'border-[#9CC9AE] bg-sage-soft text-[#1F4D3B]',
@@ -57,12 +62,18 @@ export function Notice({ tone = 'info', children, className = '' }) {
     warning: 'border-[#F2C38A] bg-[#FFF0D9] text-[#6B3A0E]',
   }
   return (
-    <p
+    <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={`rounded-2xl border px-4 py-3 text-sm font-medium leading-relaxed ${tones[tone]} ${className}`}
     >
       {children}
-    </p>
+      {onRetry && (
+        <Button tone="outline" className="mt-3 w-full whitespace-nowrap !px-3" onClick={() => onRetry()}>
+          <IconRefresh size={18} stroke={2.2} aria-hidden="true" />
+          {retryLabel}
+        </Button>
+      )}
+    </div>
   )
 }
 

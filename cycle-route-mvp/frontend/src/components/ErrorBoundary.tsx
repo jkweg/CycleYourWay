@@ -36,9 +36,12 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
   render() {
     if (!this.state.error) return this.props.children
+    const isMissingChunk = isChunkLoadError(this.state.error)
     const {
-      title = 'Coś poszło nie tak',
-      description = 'Aplikacja napotkała nieoczekiwany błąd. Twoje zapisane trasy i jazdy są bezpieczne.',
+      title = isMissingChunk ? 'Nie udało się wczytać tej części' : 'Coś poszło nie tak',
+      description = isMissingChunk
+        ? 'Sprawdź internet i odśwież aplikację. Twoje zapisane trasy i jazdy są bezpieczne.'
+        : 'Aplikacja napotkała nieoczekiwany błąd. Twoje zapisane trasy i jazdy są bezpieczne.',
       actionLabel = 'Odśwież aplikację',
     } = this.props
     return (

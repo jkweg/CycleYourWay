@@ -1,9 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { AttributionControl, CircleMarker, GeoJSON, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { createViaMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
 import { getMapTileLayer } from './lib/mapTiles'
+import { Notice } from './components/ui/controls'
+
+const TILES_TIMEOUT_MS = 10_000
+
+// Background tiles that report when none of them arrive (error or silence).
+function MapTiles({ layerRef, onFailedChange }) {
+  const { attribution, url, maxZoom } = getMapTileLayer()
+  const timerRef = useRef(0)
+  const loadedRef = useRef(false)
+
+  useEffect(() => {
+    const retry = () => layerRef.current?.redraw()
+    window.addEventListener('online', retry)
+    return () => {
+      window.removeEventListener('online', retry)
+      window.clearTimeout(timerRef.current)
+    }
+  }, [layerRef])
+
+  const eventHandlers = useMemo(
+    () => ({
+      loading: () => {
+        loadedRef.current = false
+        window.clearTimeout(timerRef.current)
+        timerRef.current = window.setTimeout(() => onFailedChange(true), TILES_TIMEOUT_MS)
+      },
+      tileload: () => {
+        loadedRef.current = true
+        window.clearTimeout(timerRef.current)
+        onFailedChange(false)
+      },
+      load: () => {
+        window.clearTimeout(timerRef.current)
+        if (!loadedRef.current) onFailedChange(true)
+      },
+    }),
+    [onFailedChange]
+  )
+
+  return (
+    <TileLayer ref={layerRef} attribution={attribution} url={url} maxZoom={maxZoom} eventHandlers={eventHandlers} />
+  )
+}
 
 // A newly computed route draws itself along its length (after the map has
 // finished framing it, so the measured length matches what is on screen).
@@ -222,6 +265,8 @@ function PlannerMap({
   const interactive = preferLock ? unlocked : true
   const pointSelectionEnabled = interactive && allowPointSelection && !markersLocked
   const [creditsOpen, setCreditsOpen] = useState(false)
+  const [tilesFailed, setTilesFailed] = useState(false)
+  const tileLayerRef = useRef(null)
 
   useEffect(() => {
     if (!creditsOpen) return undefined
@@ -267,11 +312,7 @@ function PlannerMap({
           insets={fitPadding}
         />
         <RouteFitBounds routeGeoJson={selectedRouteGeoJson} fitPadding={fitPadding} />
-        <TileLayer
-          attribution={getMapTileLayer().attribution}
-          url={getMapTileLayer().url}
-          maxZoom={getMapTileLayer().maxZoom}
-        />
+        <MapTiles layerRef={tileLayerRef} onFailedChange={setTilesFailed} />
         <DraggableMarker
           point={startPoint}
           icon={plannerMarkerIcon}
@@ -334,6 +375,27 @@ function PlannerMap({
           />
         ))}
       </MapContainer>
+
+      {tilesFailed && (
+        <div
+          className={`absolute z-[1001] mx-auto max-w-sm ${fullscreen ? 'left-4 right-14' : 'inset-x-3 bottom-16'}`}
+          style={
+            fullscreen
+              ? { top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 64px)' }
+              : undefined
+          }
+        >
+          <Notice
+            tone="error"
+            onRetry={() => {
+              setTilesFailed(false)
+              tileLayerRef.current?.redraw()
+            }}
+          >
+            Nie udało się wczytać mapy. Sprawdź internet.
+          </Notice>
+        </div>
+      )}
 
       {preferLock && !unlocked && (
         <button

@@ -3,6 +3,9 @@ import { mapSavedRouteRow, supabase } from '../supabaseClient'
 import { useAuth } from '../useAuth'
 import { fetchAllPages } from '../lib/paginatedExport'
 import { DISPLAY_NAME_MAX, HOME_AREA_MAX, clampText } from '../lib/dataLimits'
+import { SLOW_MESSAGE, toUserMessage } from '../lib/userMessages'
+import { useWaitedFor } from '../lib/useWaitedFor'
+import { WRITE_TIMEOUT_MS, withTimeout } from '../lib/withTimeout'
 import { IconActivity, IconDownload, IconLogout, IconRepeat, IconRoute, IconStarFilled } from '@tabler/icons-react'
 import LocalRideDrafts from './LocalRideDrafts'
 import Sheet from './ui/Sheet'
@@ -21,6 +24,8 @@ import {
 const ROUTE_SELECT =
   'id, name, mode, distance_km, duration_seconds, share_enabled, share_token, is_favorite, tags, created_at'
 const ROUTE_SELECT_LEGACY = 'id, name, mode, distance_km, duration_seconds, is_public, created_at'
+
+const EXPORT_TIMEOUT_MS = 45_000
 
 const PROFILE_SELECT = [
   'display_name',
@@ -69,9 +74,9 @@ function formatDuration(seconds) {
   return hours > 0 ? `${hours} h ${rest} min` : `${minutes} min`
 }
 
-function defaultProfile(user) {
+function defaultProfile(email) {
   return {
-    display_name: user?.email?.split('@')[0] || '',
+    display_name: email?.split('@')[0] || '',
     prefer_avoid_main_roads: false,
     default_loop_distance_km: 30,
     ride_style: DEFAULT_RIDE_STYLE,
@@ -183,13 +188,20 @@ function findLabel(items, id, fallback) {
 
 function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, onOpenRideDraft }) {
   const { user, isAuthenticated, logout } = useAuth()
-  const [profile, setProfile] = useState(() => defaultProfile(user))
+  // Auth events replace the user object; only a different account may reload the form.
+  const userId = user?.id
+  const userEmail = user?.email
+  const [profile, setProfile] = useState(() => defaultProfile(userEmail))
   const [routes, setRoutes] = useState([])
   const [rides, setRides] = useState([])
   const [activeTab, setActiveTab] = useState('dashboard')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  // Without the real profile the form would show defaults and saving would overwrite it.
+  const [loadError, setLoadError] = useState('')
+  const [ridesFailed, setRidesFailed] = useState(false)
+  const isSlow = useWaitedFor(isLoading, 5000)
   const [isSaving, setIsSaving] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -197,49 +209,52 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const loadAccount = useCallback(async () => {
-    if (!isAuthenticated || !user?.id) return
+    if (!isAuthenticated || !userId) return
 
     setIsLoading(true)
+    setLoadError('')
     setError('')
     setInfo('')
     setConfirmDelete(false)
 
     try {
-      const [profileResult, routeResult, ridesResult, statsResult] = await Promise.all([
-        supabase.from('profiles').select(PROFILE_SELECT).eq('id', user.id).maybeSingle(),
+      const [profileResult, routeResult, ridesResult, statsResult] = await withTimeout(Promise.all([
+        supabase.from('profiles').select(PROFILE_SELECT).eq('id', userId).maybeSingle(),
         supabase
           .from('saved_routes')
           .select(ROUTE_SELECT)
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(8),
         supabase
           .from('rides')
           .select('id, route_name, mode, distance_meters, duration_seconds, avg_speed_kmh, completed_at')
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .order('completed_at', { ascending: false })
           .limit(8),
         supabase.rpc('get_own_account_stats'),
-      ])
+      ]))
 
       if (profileResult.error) {
         throw new Error(profileResult.error.message)
       }
 
       if (profileResult.data) {
-        setProfile({ ...defaultProfile(user), ...profileResult.data })
+        setProfile({ ...defaultProfile(userEmail), ...profileResult.data })
       } else {
-        setProfile(defaultProfile(user))
+        setProfile(defaultProfile(userEmail))
       }
 
       if (routeResult.error) {
         if (isMissingSchemaError(routeResult.error.message)) {
-          const legacyRoutes = await supabase
-            .from('saved_routes')
-            .select(ROUTE_SELECT_LEGACY)
-            .eq('user_id', user.id)
-            .order('created_at', { ascending: false })
-            .limit(8)
+          const legacyRoutes = await withTimeout(
+            supabase
+              .from('saved_routes')
+              .select(ROUTE_SELECT_LEGACY)
+              .eq('user_id', userId)
+              .order('created_at', { ascending: false })
+              .limit(8)
+          )
           if (legacyRoutes.error) throw new Error(legacyRoutes.error.message)
           setRoutes((legacyRoutes.data || []).map(mapSavedRouteRow))
         } else {
@@ -249,22 +264,15 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
         setRoutes((routeResult.data || []).map(mapSavedRouteRow))
       }
 
-      if (ridesResult.error) {
-        setRides([])
-      } else {
-        setRides(ridesResult.data || [])
-      }
+      setRidesFailed(Boolean(ridesResult.error))
+      setRides(ridesResult.data || [])
       setAccountStats(statsResult.error ? null : statsResult.data)
-    } catch (loadError) {
-      setError(
-        isMissingSchemaError(loadError.message)
-          ? 'Schemat profilu jest nieaktualny — uruchom ponownie supabase/schema.sql.'
-          : loadError.message || 'Nie udało się wczytać danych konta.'
-      )
+    } catch (accountError) {
+      setLoadError(toUserMessage(accountError, 'Nie udało się wczytać danych konta. Spróbuj ponownie za chwilę.'))
     } finally {
       setIsLoading(false)
     }
-  }, [isAuthenticated, user])
+  }, [isAuthenticated, userId, userEmail])
 
   useEffect(() => {
     if (!isOpen) return
@@ -288,11 +296,11 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
       : {
           routes: `${routes.length}${routes.length === 8 ? '+' : ''}`,
           favoriteRoutes: `${favoriteRoutes}${routes.length === 8 ? '+' : ''}`,
-          rides: `${rides.length}${rides.length === 8 ? '+' : ''}`,
-          rideDistance: `${(rideDistance / 1000).toFixed(1)} km${rides.length === 8 ? '+' : ''}`,
-          rideTime: `${formatDuration(rideSeconds)}${rides.length === 8 ? '+' : ''}`,
+          rides: ridesFailed ? '—' : `${rides.length}${rides.length === 8 ? '+' : ''}`,
+          rideDistance: ridesFailed ? '—' : `${(rideDistance / 1000).toFixed(1)} km${rides.length === 8 ? '+' : ''}`,
+          rideTime: ridesFailed ? '—' : `${formatDuration(rideSeconds)}${rides.length === 8 ? '+' : ''}`,
         }
-  }, [accountStats, rides, routes])
+  }, [accountStats, rides, ridesFailed, routes])
 
   const updateProfile = (key, value) => {
     setProfile((current) => ({ ...current, [key]: value }))
@@ -325,17 +333,19 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
     }
 
     try {
-      const { error: upsertError } = await supabase.from('profiles').upsert(payload)
+      const { error: upsertError } = await withTimeout(
+        supabase.from('profiles').upsert(payload),
+        WRITE_TIMEOUT_MS,
+        'Serwer nie potwierdził zapisu. Zmiany zostały w formularzu, spróbuj zapisać ponownie.'
+      )
       if (upsertError) throw new Error(upsertError.message)
 
-      setProfile({ ...defaultProfile(user), ...payload })
+      setProfile({ ...defaultProfile(userEmail), ...payload })
       setInfo('Zapisano profil i preferencje planowania.')
       onApplied?.(payload)
     } catch (saveError) {
       setError(
-        isMissingSchemaError(saveError.message)
-          ? 'Schemat profilu jest nieaktualny — uruchom ponownie supabase/schema.sql.'
-          : saveError.message || 'Nie udało się zapisać profilu.'
+        toUserMessage(saveError, 'Nie udało się zapisać profilu. Zmiany zostały w formularzu, spróbuj ponownie za chwilę.')
       )
     } finally {
       setIsSaving(false)
@@ -350,18 +360,21 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
     try {
       const fetchResource = (table, orderColumn) =>
         fetchAllPages(async (from, to) => {
-          const { data, error: fetchError } = await supabase
-            .from(table)
-            .select('*')
-            .eq('user_id', user.id)
-            .order(orderColumn, { ascending: true })
-            .order('id', { ascending: true })
-            .range(from, to)
+          const { data, error: fetchError } = await withTimeout(
+            supabase
+              .from(table)
+              .select('*')
+              .eq('user_id', user.id)
+              .order(orderColumn, { ascending: true })
+              .order('id', { ascending: true })
+              .range(from, to),
+            EXPORT_TIMEOUT_MS
+          )
           if (fetchError) throw new Error(fetchError.message)
           return data || []
         })
       const [profileResult, allRoutes, allRides] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+        withTimeout(supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(), EXPORT_TIMEOUT_MS),
         fetchResource('saved_routes', 'created_at'),
         fetchResource('rides', 'created_at'),
       ])
@@ -391,15 +404,20 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
       setInfo(`Wyeksportowano ${allRoutes.length} tras i ${allRides.length} jazd.`)
     } catch (exportError) {
       setInfo('')
-      setError(exportError.message || 'Nie udało się wyeksportować danych konta.')
+      setError(toUserMessage(exportError, 'Nie udało się przygotować eksportu. Spróbuj ponownie za chwilę.'))
     } finally {
       setIsExporting(false)
     }
   }
 
   const handleLogout = async () => {
-    await logout()
-    onClose()
+    setError('')
+    try {
+      await withTimeout(logout(), WRITE_TIMEOUT_MS)
+      onClose()
+    } catch (logoutError) {
+      setError(toUserMessage(logoutError, 'Nie udało się wylogować. Spróbuj ponownie za chwilę.'))
+    }
   }
 
   const handleDeleteAccount = async () => {
@@ -415,18 +433,16 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
     setInfo('')
 
     try {
-      const { error: rpcError } = await supabase.rpc('delete_own_account')
-      if (rpcError) {
-        throw new Error(
-          rpcError.message.includes('function') || rpcError.message.includes('schema cache')
-            ? 'Brak funkcji delete_own_account — uruchom zaktualizowany supabase/schema.sql.'
-            : rpcError.message
-        )
-      }
-      await logout()
+      const { error: rpcError } = await withTimeout(
+        supabase.rpc('delete_own_account'),
+        WRITE_TIMEOUT_MS,
+        'Serwer nie potwierdził usunięcia konta. Zaloguj się ponownie i sprawdź, zanim spróbujesz jeszcze raz.'
+      )
+      if (rpcError) throw new Error(rpcError.message)
+      await withTimeout(logout(), WRITE_TIMEOUT_MS)
       onClose()
     } catch (deleteError) {
-      setError(deleteError.message || 'Nie udało się usunąć konta.')
+      setError(toUserMessage(deleteError, 'Nie udało się usunąć konta. Spróbuj ponownie za chwilę.'))
     } finally {
       setIsDeleting(false)
     }
@@ -441,12 +457,19 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
   const initials = displayName.slice(0, 2).toUpperCase()
 
   const footer =
-    activeTab === 'profile' ? (
+    activeTab === 'profile' && !loadError ? (
       <Button type="submit" form="profile-form" className="w-full" disabled={isSaving || isDeleting || isLoading}>
         {isSaving && <Spinner />}
         {isSaving ? 'Zapisywanie…' : 'Zapisz profil'}
       </Button>
     ) : null
+
+  const logoutButton = (
+    <Button tone="outline" className="w-full" onClick={handleLogout}>
+      <IconLogout size={18} stroke={2.2} />
+      Wyloguj się
+    </Button>
+  )
 
   return (
     <Sheet
@@ -466,13 +489,23 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
 
         {isLoading ? (
           <div className="space-y-3" aria-label="Ładowanie danych konta">
+            {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
             <div className="h-40 animate-pulse rounded-[24px] bg-vanilla-deep" />
             <div className="h-24 animate-pulse rounded-[22px] bg-vanilla-deep" />
             <div className="h-16 animate-pulse rounded-[22px] bg-vanilla-deep" />
           </div>
         ) : (
           <>
-            {activeTab === 'dashboard' && (
+            {loadError && activeTab !== 'privacy' && (
+              <>
+                <Notice tone="error" onRetry={loadAccount}>
+                  {loadError}
+                </Notice>
+                {logoutButton}
+              </>
+            )}
+
+            {activeTab === 'dashboard' && !loadError && (
               <div className="space-y-5">
                 <section
                   aria-label="Twoje statystyki"
@@ -537,7 +570,11 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
 
                 <section>
                   <SectionTitle>Ostatnie jazdy</SectionTitle>
-                  {rides.length === 0 ? (
+                  {ridesFailed ? (
+                    <Notice tone="error" onRetry={loadAccount}>
+                      Nie udało się wczytać historii jazd. Twoje jazdy są bezpieczne na koncie.
+                    </Notice>
+                  ) : rides.length === 0 ? (
                     <EmptyState>Po zakończeniu nawigacji jazdy pojawią się tutaj.</EmptyState>
                   ) : (
                     <ul className="space-y-2">
@@ -590,14 +627,11 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                   )}
                 </section>
 
-                <Button tone="outline" className="w-full" onClick={handleLogout}>
-                  <IconLogout size={18} stroke={2.2} />
-                  Wyloguj się
-                </Button>
+                {logoutButton}
               </div>
             )}
 
-            {activeTab === 'profile' && (
+            {activeTab === 'profile' && !loadError && (
               <form id="profile-form" className="space-y-6" onSubmit={handleSave}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field

@@ -27,6 +27,13 @@ import { mapSavedRouteRow, supabase } from './supabaseClient'
 import { useAuth } from './useAuth'
 import { buildShareUrl } from './lib/shareLinks'
 import { ROUTE_NAME_MAX, TAG_MAX, TAGS_MAX, clampText, normalizeTags } from './lib/dataLimits'
+import { SLOW_MESSAGE, UNCONFIRMED_MESSAGE, toUserMessage } from './lib/userMessages'
+import { useWaitedFor } from './lib/useWaitedFor'
+import { WRITE_TIMEOUT_MS, withTimeout } from './lib/withTimeout'
+import { Notice, Spinner } from './components/ui/controls'
+
+const LOAD_ERROR = 'Nie udało się pobrać tras. Spróbuj ponownie za chwilę.'
+const saveChange = (request) => withTimeout(request, WRITE_TIMEOUT_MS, UNCONFIRMED_MESSAGE)
 
 const formatDate = (value) => {
   if (!value) return ''
@@ -125,6 +132,10 @@ function SavedRoutes({
   const [page, setPage] = useState(0)
   const [totalRoutes, setTotalRoutes] = useState(0)
   const [routeActionId, setRouteActionId] = useState(null)
+  // Errors of a single route show on its card, where the user is looking.
+  const [routeError, setRouteError] = useState(null)
+  const [changingId, setChangingId] = useState(null)
+  const isSlow = useWaitedFor(isLoading, 5000)
 
   const applyRoutes = useCallback((data, count) => {
     setRoutes((data ?? []).map(mapSavedRouteRow))
@@ -184,7 +195,7 @@ function SavedRoutes({
     setIsLoading(true)
     setError('')
     try {
-      const { data, error: fetchError, count } = await fetchOwnRoutes()
+      const { data, error: fetchError, count } = await withTimeout(fetchOwnRoutes())
 
       if (fetchError) throw new Error(fetchError.message)
       const lastPage = Math.max(0, Math.ceil((count || 0) / PAGE_SIZE) - 1)
@@ -194,9 +205,7 @@ function SavedRoutes({
       }
       applyRoutes(data, count)
     } catch (loadError) {
-      setError(loadError.message || 'Nie udało się pobrać tras.')
-      setRoutes([])
-      setTotalRoutes(0)
+      setError(toUserMessage(loadError, LOAD_ERROR))
     } finally {
       setIsLoading(false)
     }
@@ -211,7 +220,7 @@ function SavedRoutes({
       setIsLoading(true)
       setError('')
       try {
-        const { data, error: fetchError, count } = await fetchOwnRoutes()
+        const { data, error: fetchError, count } = await withTimeout(fetchOwnRoutes())
 
         if (fetchError) throw new Error(fetchError.message)
         if (!cancelled) {
@@ -224,7 +233,7 @@ function SavedRoutes({
         }
       } catch (loadError) {
         if (!cancelled) {
-          setError(loadError.message || 'Nie udało się pobrać tras.')
+          setError(toUserMessage(loadError, LOAD_ERROR))
           setRoutes([])
           setTotalRoutes(0)
         }
@@ -243,21 +252,14 @@ function SavedRoutes({
     if (route.geojson?.features?.length) return route
 
     setRouteActionId(route.id)
-    setError('')
     try {
-      let result = await supabase
-        .from('saved_routes')
-        .select(DETAIL_FIELDS)
-        .eq('id', route.id)
-        .eq('user_id', user.id)
-        .maybeSingle()
+      const fetchDetails = (fields) =>
+        withTimeout(
+          supabase.from('saved_routes').select(fields).eq('id', route.id).eq('user_id', user.id).maybeSingle()
+        )
+      let result = await fetchDetails(DETAIL_FIELDS)
       if (result.error && isMissingColumnError(result.error.message)) {
-        result = await supabase
-          .from('saved_routes')
-          .select(DETAIL_FIELDS_LEGACY)
-          .eq('id', route.id)
-          .eq('user_id', user.id)
-          .maybeSingle()
+        result = await fetchDetails(DETAIL_FIELDS_LEGACY)
       }
       if (result.error) throw new Error(result.error.message)
       if (!result.data) throw new Error('Trasa nie istnieje lub nie masz do niej dostępu.')
@@ -272,94 +274,79 @@ function SavedRoutes({
 
   const handleRouteAction = async (route, action) => {
     if (!action || routeActionId) return
+    setRouteError(null)
     try {
       const hydrated = await loadRouteGeometry(route)
       await action(hydrated)
     } catch (actionError) {
-      setError(actionError.message || 'Nie udało się wczytać geometrii trasy.')
+      const message = toUserMessage(actionError, 'Nie udało się wczytać trasy. Spróbuj ponownie za chwilę.')
+      setRouteError({ routeId: route.id, message })
     }
   }
 
-  const handleDelete = async (routeId) => {
-    if (!window.confirm('Usunąć zapisaną trasę?')) return
-
+  // One change at a time; a failed one keeps the typed text and says so on the card.
+  const runChange = async (routeId, fallback, change) => {
+    if (changingId) return
+    setChangingId(routeId)
+    setRouteError(null)
     try {
-      // .select() wymusza zwrot usuniętych wierszy — bez tego RLS może
-      // „udawać” sukces przy 0 usuniętych rekordach.
-      const { data, error: deleteError } = await supabase
-        .from('saved_routes')
-        .delete()
-        .eq('id', routeId)
-        .eq('user_id', user.id)
-        .select('id')
+      await change()
+    } catch (changeError) {
+      setRouteError({ routeId, message: toUserMessage(changeError, fallback) })
+    } finally {
+      setChangingId(null)
+    }
+  }
 
-      if (deleteError) {
-        throw new Error(
-          deleteError.message.includes('policy')
-            ? 'Brak uprawnień do usuwania — uruchom zaktualizowany supabase/schema.sql (polityka DELETE).'
-            : deleteError.message
-        )
-      }
+  const updateOwnRoute = async (routeId, values) => {
+    // .select() returns the changed rows: without it RLS can fake success at 0 rows.
+    const { data, error: updateError } = await saveChange(
+      supabase.from('saved_routes').update(values).eq('id', routeId).eq('user_id', user.id).select('id')
+    )
+    if (updateError) throw new Error(updateError.message)
+    if (!data?.length) throw new Error('Nie zapisano zmiany. Odśwież listę i sprawdź, czy trasa nadal istnieje.')
+  }
 
-      if (!data?.length) {
-        throw new Error('Nie usunięto trasy w bazie (brak uprawnień albo rekord już nie istnieje). Odśwież listę.')
-      }
+  const handleDelete = (routeId) => {
+    if (!window.confirm('Usunąć zapisaną trasę?')) return
+    void runChange(routeId, 'Nie udało się usunąć trasy. Spróbuj ponownie za chwilę.', async () => {
+      const { data, error: deleteError } = await saveChange(
+        supabase.from('saved_routes').delete().eq('id', routeId).eq('user_id', user.id).select('id')
+      )
+      if (deleteError) throw new Error(deleteError.message)
+      if (!data?.length) throw new Error('Nie usunięto trasy. Odśwież listę i sprawdź, czy nadal istnieje.')
 
       setRoutes((current) => current.filter((route) => route.id !== routeId))
       setTotalRoutes((current) => Math.max(0, current - 1))
       if (routes.length === 1 && page > 0) setPage((current) => current - 1)
       setMenuOpenId((current) => (current === routeId ? null : current))
       onRouteRemoved?.(routeId)
-    } catch (deleteError) {
-      setError(deleteError.message || 'Nie udało się usunąć trasy.')
-    }
+    })
   }
 
-  const handleRenameSave = async (routeId) => {
+  const handleRenameSave = (routeId) => {
     const nextName = clampText(renameValue, ROUTE_NAME_MAX)
     if (!nextName) {
-      setError('Nazwa nie może być pusta.')
+      setRouteError({ routeId, message: 'Nazwa nie może być pusta.' })
       return
     }
-
-    try {
-      const { data, error: updateError } = await supabase
-        .from('saved_routes')
-        .update({ name: nextName })
-        .eq('id', routeId)
-        .eq('user_id', user.id)
-        .select('id')
-
-      if (updateError) throw new Error(updateError.message)
-      if (!data?.length) {
-        throw new Error('Nie zapisano nowej nazwy — sprawdź uprawnienia UPDATE w supabase/schema.sql.')
-      }
-
+    void runChange(routeId, 'Nie udało się zmienić nazwy. Spróbuj ponownie za chwilę.', async () => {
+      await updateOwnRoute(routeId, { name: nextName })
       setRoutes((current) => current.map((route) => (route.id === routeId ? { ...route, name: nextName } : route)))
       setRenamingId(null)
       setRenameValue('')
-    } catch (renameError) {
-      setError(
-        renameError.message.includes('policy')
-          ? 'Brak uprawnień do edycji — uruchom zaktualizowany supabase/schema.sql (polityka UPDATE).'
-          : renameError.message || 'Nie udało się zmienić nazwy.'
-      )
-    }
+    })
   }
 
-  const handleTogglePublic = async (route) => {
+  const handleTogglePublic = (route) => {
     setShareInfo('')
     const nextPublic = !route.isPublic
-    try {
-      const { data: shareToken, error: updateError } = await supabase.rpc('set_route_sharing', {
-        p_route_id: route.id,
-        p_enabled: nextPublic,
-      })
-
+    void runChange(route.id, 'Nie udało się zmienić udostępniania. Spróbuj ponownie za chwilę.', async () => {
+      const { data: shareToken, error: updateError } = await saveChange(
+        supabase.rpc('set_route_sharing', { p_route_id: route.id, p_enabled: nextPublic })
+      )
       if (updateError) throw new Error(updateError.message)
-      if (nextPublic && !shareToken) {
-        throw new Error('Nie otrzymano tokenu udostępniania. Spróbuj ponownie.')
-      }
+      if (nextPublic && !shareToken) throw new Error('Nie otrzymaliśmy linku do trasy. Spróbuj ponownie.')
 
       setRoutes((current) =>
         current.map((item) =>
@@ -378,64 +365,27 @@ function SavedRoutes({
       } else {
         setShareInfo('Udostępnianie wyłączone. Poprzedni link przestał działać.')
       }
-    } catch (shareError) {
-      setError(
-        /set_route_sharing|share_enabled|share_token|schema cache|column/i.test(shareError.message)
-          ? 'Brak migracji bezpiecznego udostępniania — uruchom 20261001_unlisted_route_sharing.sql.'
-          : shareError.message || 'Nie udało się zmienić udostępniania.'
-      )
-    }
+    })
   }
 
-  const handleToggleFavorite = async (route) => {
+  const handleToggleFavorite = (route) => {
     const nextFavorite = !route.isFavorite
-    try {
-      const { data, error: updateError } = await supabase
-        .from('saved_routes')
-        .update({ is_favorite: nextFavorite })
-        .eq('id', route.id)
-        .eq('user_id', user.id)
-        .select('id')
-
-      if (updateError) throw new Error(updateError.message)
-      if (!data?.length) throw new Error('Nie zmieniono ulubionej trasy.')
-
+    void runChange(route.id, 'Nie udało się zmienić ulubionych. Spróbuj ponownie za chwilę.', async () => {
+      await updateOwnRoute(route.id, { is_favorite: nextFavorite })
       setRoutes((current) =>
         current.map((item) => (item.id === route.id ? { ...item, isFavorite: nextFavorite } : item))
       )
-    } catch (favoriteError) {
-      setError(
-        favoriteError.message.includes('is_favorite') || favoriteError.message.includes('column')
-          ? 'Brak kolumny is_favorite — uruchom zaktualizowany supabase/schema.sql.'
-          : favoriteError.message || 'Nie udało się zmienić ulubionej trasy.'
-      )
-    }
+    })
   }
 
-  const handleTagsSave = async (routeId) => {
+  const handleTagsSave = (routeId) => {
     const tags = normalizeTags(tagValue)
-
-    try {
-      const { data, error: updateError } = await supabase
-        .from('saved_routes')
-        .update({ tags })
-        .eq('id', routeId)
-        .eq('user_id', user.id)
-        .select('id')
-
-      if (updateError) throw new Error(updateError.message)
-      if (!data?.length) throw new Error('Nie zapisano tagów trasy.')
-
+    void runChange(routeId, 'Nie udało się zapisać tagów. Spróbuj ponownie za chwilę.', async () => {
+      await updateOwnRoute(routeId, { tags })
       setRoutes((current) => current.map((route) => (route.id === routeId ? { ...route, tags } : route)))
       setTagEditingId(null)
       setTagValue('')
-    } catch (tagError) {
-      setError(
-        tagError.message.includes('tags') || tagError.message.includes('column')
-          ? 'Brak kolumny tags — uruchom zaktualizowany supabase/schema.sql.'
-          : tagError.message || 'Nie udało się zapisać tagów.'
-      )
-    }
+    })
   }
 
   if (!isAuthenticated) {
@@ -533,14 +483,15 @@ function SavedRoutes({
 
       {isLoading && (
         <div className="space-y-2">
+          {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
           <div className="h-[104px] animate-pulse rounded-[22px] bg-vanilla-deep" />
           <div className="h-[104px] animate-pulse rounded-[22px] bg-vanilla-deep" />
         </div>
       )}
-      {error && (
-        <p className="rounded-2xl border border-[#E9A08A] bg-[#FDE7DF] px-4 py-3 text-sm font-medium text-[#6E1C12]">
+      {error && !isLoading && (
+        <Notice tone="error" onRetry={loadRoutes}>
           {error}
-        </p>
+        </Notice>
       )}
       {shareInfo && (
         <p className="rounded-2xl border border-[#9CC9AE] bg-sage-soft px-4 py-3 text-sm font-medium text-[#1F4D3B]">
@@ -615,9 +566,10 @@ function SavedRoutes({
                       <button
                         type="button"
                         onClick={() => handleRenameSave(route.id)}
-                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white"
+                        disabled={Boolean(changingId)}
+                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white disabled:opacity-60"
                       >
-                        OK
+                        {changingId === route.id ? 'Zapisywanie…' : 'Zapisz'}
                       </button>
                       <button
                         type="button"
@@ -684,9 +636,10 @@ function SavedRoutes({
                       <button
                         type="button"
                         onClick={() => handleTagsSave(route.id)}
-                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white"
+                        disabled={Boolean(changingId)}
+                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white disabled:opacity-60"
                       >
-                        OK
+                        {changingId === route.id ? 'Zapisywanie…' : 'Zapisz'}
                       </button>
                     </div>
                   )}
@@ -695,6 +648,17 @@ function SavedRoutes({
                   )}
                 </div>
               </div>
+
+              {routeError?.routeId === route.id && (
+                <Notice tone="error" className="mt-3">
+                  {routeError.message}
+                </Notice>
+              )}
+              {changingId === route.id && (
+                <p role="status" className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-ink-muted">
+                  <Spinner /> Zapisywanie zmiany…
+                </p>
+              )}
 
               <div className="mt-3 flex gap-2">
                 {onRideRoute && (
