@@ -47,6 +47,7 @@ import {
 import { getRouteDestination, buildRejoinWaypoints, rerouteFromPosition } from './lib/offRouteRecalc'
 import { keepAwake, lockPortrait } from './lib/keepAwake'
 import { getMapTileLayer } from './lib/mapTiles'
+import './lib/leafletUnload'
 import { speakText, cancelSpeech } from './lib/tts'
 import { trackEvent } from './lib/monitoring'
 import { startRideTracking } from './lib/backgroundLocation'

@@ -73,3 +73,26 @@ test('zapis bez logowania otwiera logowanie i zachowuje trasę', async ({ page, 
   await expect(dialog).toBeHidden()
   await expect(distance(page, '1,1')).toBeVisible()
 })
+
+test('koniec jazdy w trakcie przybliżania mapy nie zgłasza błędu', async ({ page, isMobile, context }) => {
+  await planRoute(page, isMobile)
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: start.lat, longitude: start.lng, accuracy: 5 })
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await expect(page.getByText('GPS ±5 m')).toBeVisible()
+  // Animacja Leaflet trwa 250 ms, więc przybliżenie i koniec jazdy idą w jednym wywołaniu.
+  const closedWhileZooming = await button(page, 'Zakończ nawigację').evaluate(async (finish: HTMLElement) => {
+    const nextFrame = () => new Promise(requestAnimationFrame)
+    const map = document.querySelector('.leaflet-container')!
+    const pane = map.querySelector('.leaflet-map-pane')!
+    const { left, top } = map.getBoundingClientRect()
+    map.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: left + 80, clientY: top + 120 }))
+    while (!pane.classList.contains('leaflet-zoom-anim')) await nextFrame()
+    finish.click()
+    while (pane.isConnected) await nextFrame()
+    return pane.classList.contains('leaflet-zoom-anim')
+  })
+  expect(closedWhileZooming).toBe(true)
+  // Błąd pojawiłby się po czasie animacji; sprawdza to mocks.ts.
+  await page.waitForTimeout(400)
+})
