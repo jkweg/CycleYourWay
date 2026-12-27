@@ -174,3 +174,32 @@ test('adres z kotwicą i linki w stopce prowadzą do sekcji', async ({ page }) =
   await expect(page.locator('#navigation')).toBeFocused()
   await expect.poll(() => distanceFromTop(page, 'navigation').then(Math.abs)).toBeLessThan(5)
 })
+
+test('zwykły klik otwiera dokument w oknie, klik z Ctrl lub Cmd zostaje przeglądarce', async ({ page }) => {
+  await openHome(page)
+  for (const name of ['Prywatność', 'Regulamin']) {
+    const link = page.locator('footer').getByRole('link', { name })
+    const leftToBrowser = await link.evaluate(element =>
+      (['ctrlKey', 'metaKey'] as const).map(key => {
+        let left = false
+        // Runs after the app and stops the new tab itself.
+        window.addEventListener(
+          'click',
+          event => {
+            left = !event.defaultPrevented
+            event.preventDefault()
+          },
+          { once: true },
+        )
+        element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, [key]: true }))
+        return left
+      }),
+    )
+    expect(leftToBrowser).toEqual([true, true])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  // The page slides off the footer, so its links can be clicked only at the very end.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.locator('footer').getByRole('link', { name: 'Prywatność' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})

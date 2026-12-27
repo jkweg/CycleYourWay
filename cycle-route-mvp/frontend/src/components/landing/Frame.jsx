@@ -1,4 +1,4 @@
-import { SECTIONS, goToSection } from './jump'
+import { SECTIONS, goToSection, isPlainClick } from './jump'
 import { DESCENT_LINE } from './shapes'
 import { tidy } from './text'
 
@@ -9,6 +9,7 @@ function AppLink({ href, onOpen, className, children }) {
       className={className}
       href={href}
       onClick={(event) => {
+        if (!isPlainClick(event)) return
         event.preventDefault()
         onOpen()
       }}

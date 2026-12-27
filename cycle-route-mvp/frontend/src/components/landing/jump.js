@@ -4,6 +4,10 @@ export const SECTIONS = [
   { id: 'history', label: 'Historia jazd' },
 ]
 
+/** Ctrl, Cmd, Shift and Alt clicks belong to the browser: a new tab, a new window, a download. */
+export const isPlainClick = (event) =>
+  event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey
+
 // The sections appear after the opening view. A jump to one of them waits here until then.
 // It starts with the section from the address, which the browser could not find on its own.
 let waiting = SECTIONS.find(({ id }) => window.location.hash === `#${id}`)?.id ?? null
