@@ -1749,9 +1749,8 @@
   }
   /* Up on the picture, clear of the name and the time of the ride. */
   .zjazd .stamp {
-    width: 72px;
-    height: 81px;
-    padding: 11px;
+    scale: .82;
+    transform-origin: 100% 100%;
     bottom: 92px;
   }
 }
