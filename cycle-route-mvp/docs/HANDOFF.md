@@ -1,6 +1,6 @@
 # Cycle Your Way — handoff
 
-Stan na **22.12.2026**, commit `bae6579` na `main`. Zastępuje wersję z 07.10.2026 (jest w historii gita).
+Stan na **27.12.2026**: `main` po PR #29, #32, #30, #27 i #31. Pomiary niżej są z 22.12.2026, sprzed zmian. Zastępuje wersję z 07.10.2026 (jest w historii gita).
 
 Szczegóły każdej wcześniejszej zmiany, razem z tym, co faktycznie przetestowano: [`IMPLEMENTATION_PROGRESS.md`](IMPLEMENTATION_PROGRESS.md) (pakiety 1–17). Zadania: [`PLAN.md`](PLAN.md). Zasady pracy: [`AGENTS.md`](../../AGENTS.md).
 
@@ -46,7 +46,7 @@ Znane przyczyny:
 
 - **Intro.** `LoadingScreen` trwa co najmniej 2,6 s, potem 0,45 s dokończenia i 0,72 s kurtyny, i czeka na pełne wczytanie strony. Właściciel lubi tę animację, więc skrócenie wymaga jego decyzji.
 - **Główna paczka JS: 762 kB (231 kB gzip).** `App.jsx` (ok. 2400 linii) wczytuje od razu wszystkie okna, profil, zapisane trasy i planer na komputer, także osobie, która ogląda tylko stronę główną.
-- **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu.
+- **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu. Zastąpiony własnym wykresem w PR #27, bez nowego pomiaru na produkcji.
 
 ## Architektura w skrócie
 
