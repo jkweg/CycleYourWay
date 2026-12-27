@@ -74,7 +74,7 @@ export default function DesktopPlanner({
   handleLoopSubmit,
   routeAlternatives,
   selectedRouteIndex,
-  setSelectedRouteIndex,
+  handleSelectVariant,
   routeStats,
   handleStartRide,
   moreActionsOpen,
@@ -509,7 +509,7 @@ export default function DesktopPlanner({
               <RouteAlternativesCompare
                 alternatives={routeAlternatives}
                 selectedIndex={selectedRouteIndex}
-                onSelect={setSelectedRouteIndex}
+                onSelect={handleSelectVariant}
               />
             )}
 
@@ -533,7 +533,7 @@ export default function DesktopPlanner({
                   <button
                     type="button"
                     onClick={handleSaveRouteClick}
-                    disabled={isSavingRoute}
+                    disabled={isSavingRoute || isLoadingRoute}
                     className="w-full rounded-xl border border-sand bg-cream px-4 py-2.5 text-sm font-semibold text-[#4a3226] disabled:opacity-60"
                   >
                     {isSavingRoute
@@ -546,7 +546,7 @@ export default function DesktopPlanner({
                     <button
                       type="button"
                       onClick={handleOpenOnPhone}
-                      disabled={isSavingRoute}
+                      disabled={isSavingRoute || isLoadingRoute}
                       className="rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm font-semibold text-[#4a3226] disabled:opacity-60"
                     >
                       Na telefon

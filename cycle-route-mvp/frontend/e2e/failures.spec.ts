@@ -111,6 +111,13 @@ test.describe('udostępniony link', () => {
   const rpc = SUPABASE + '/rest/v1/rpc/get_shared_route*'
   const loaded = (page: Page) => page.getByText('Wczytano udostępnioną trasę „Zakopane”.')
 
+  test('zamknięte okno awarii nie wraca po odświeżeniu', async ({ page }) => {
+    await page.route(rpc, route => route.fulfill({ status: 500, json: { message: 'x' } }))
+    await page.goto(SHARE)
+    await page.getByRole('dialog', { name: 'Serwer nie odpowiada' }).getByRole('button', { name: 'Zaplanuj własną trasę' }).click()
+    await expect(page).toHaveURL('/')
+  })
+
   test('wyłączony albo nieistniejący', async ({ page }) => {
     await page.route(rpc, route => route.fulfill({ json: [] }))
     await page.goto(SHARE)
@@ -154,7 +161,7 @@ test.describe('udostępniony link', () => {
 })
 
 test.describe('zapis trasy', () => {
-  type Row = { id: string; name: string; mode?: string; tags?: string[]; distance_km?: number }
+  type Row = { id: string; name: string; mode?: string; tags?: string[]; distance_km?: number; is_favorite?: boolean }
 
   /** Baza na atrapie: `answer` decyduje, co przeglądarka dostanie po zapisaniu wiersza. */
   async function signIn(page: Page, answer: (route: Route, attempt: number) => unknown = () => false) {
@@ -198,7 +205,10 @@ test.describe('zapis trasy', () => {
     await planRoute(page, isMobile)
     if (!isMobile) await button(page, /^Więcej akcji/).click()
     await button(page, /^Zapisz trasę/).click()
-    return page.getByRole('dialog', { name: 'Zapisz trasę' })
+    const dialog = page.getByRole('dialog', { name: 'Zapisz trasę' })
+    // Okno samo ustawia kursor w nazwie. Pisanie przed tą chwilą trafiłoby w złe pole.
+    await expect(dialog.getByLabel('Nazwa trasy')).toBeFocused()
+    return dialog
   }
 
   test('odpowiedź ginie po zapisie: ponowienie z nową nazwą daje jedną trasę', async ({ page, isMobile }) => {
@@ -276,7 +286,7 @@ test.describe('zapis trasy', () => {
     await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
     await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
     await expect(dialog).toBeHidden()
-    expect([...rows.values()].map(row => [row.name, row.tags])).toEqual([['Moja pętla', ['trening']], ['Kopia', []]])
+    expect([...rows.values()].map(row => [row.name, row.tags])).toEqual([['Moja pętla', ['trening']], ['Kopia', ['trening']]])
   })
 
   test('spóźnione warianty nie podmieniają wczytanej trasy', async ({ page, isMobile }) => {
@@ -337,6 +347,114 @@ test.describe('zapis trasy', () => {
     await button(page, 'Nadpisz').click()
     await expect(dialog).toBeHidden()
     expect([...rows.values()].map(row => [row.name, row.distance_km])).toEqual([['Moja pętla', 20.2], ['Krótka', 1.12]])
+  })
+
+  const variants = {
+    ...geojson,
+    features: [1121, 1800].map(meters => ({
+      ...geojson.features[0], properties: { summary: { distance: meters, duration: 300 } },
+    })),
+  }
+  const variant = (page: Page, isMobile: boolean, number: number) =>
+    isMobile ? page.getByRole('radio').nth(number - 1) : button(page, new RegExp(`^Trasa ${number}`))
+
+  const chosen = (page: Page, isMobile: boolean) => isMobile
+    ? page.getByRole('radio', { name: /^1[.,]8/, checked: true })
+    : page.locator('button.ring-1').filter({ hasText: 'Trasa 2' })
+
+  test('spóźniony zapis nie cofa wybranego wariantu', async ({ page, isMobile }) => {
+    const { opened, release } = gate()
+    const rows = await signIn(page, async (_, attempt) => {
+      if (attempt === 1) await opened
+      return false
+    })
+    await page.route('**/api/route', route => route.fulfill({ json: variants }))
+    const dialog = await openSave(page, isMobile)
+    await dialog.getByLabel('Nazwa trasy').fill('Krótka')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect.poll(() => rows.size).toBe(1)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await variant(page, isMobile, 2).click()
+    await expect(chosen(page, isMobile)).toBeVisible()
+    release()
+    await expect(page.getByText('Zapisano trasę „Krótka”.')).toBeVisible()
+    await settle(page)
+    await expect(chosen(page, isMobile)).toBeVisible()
+    await button(page, 'Zapisz trasę').click()
+    await dialog.getByLabel('Nazwa trasy').fill('Dłuższa')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => [row.name, row.distance_km])).toEqual([['Krótka', 1.12], ['Dłuższa', 1.8]])
+  })
+
+  test('spóźnione nadpisanie zostawia wariant, a okno zna nowe tagi', async ({ page, isMobile }) => {
+    await signIn(page)
+    await page.route('**/api/route', route => route.fulfill({ json: variants }))
+    const dialog = page.getByRole('dialog', { name: 'Zapisz trasę' })
+    await openSave(page, isMobile)
+    if (isMobile) await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    else {
+      await page.keyboard.press('Escape')
+      await button(page, 'Na telefon').click()
+      await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+    await expect(page.getByRole('dialog')).toBeHidden()
+    const { opened, release } = gate()
+    await page.route(SUPABASE + '/rest/v1/saved_routes*', async route => {
+      if (route.request().method() === 'PATCH') await opened
+      await route.fallback()
+    })
+    await button(page, 'Zapisz trasę').click()
+    await expect(dialog.getByLabel('Nazwa trasy')).toBeFocused()
+    await dialog.getByLabel('Nazwa trasy').fill('Nowa')
+    await dialog.getByLabel('Tagi').fill('gravel')
+    const overwrite = page.waitForRequest(request => request.method() === 'PATCH')
+    await button(page, 'Nadpisz').click()
+    await overwrite
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await variant(page, isMobile, 2).click()
+    release()
+    await expect(page.getByText('Zaktualizowano trasę „Nowa”.')).toBeVisible()
+    await settle(page)
+    await expect(chosen(page, isMobile)).toBeVisible()
+    await button(page, 'Zapisz trasę').click()
+    await expect(dialog.getByLabel('Nazwa trasy')).toHaveValue('Nowa')
+    await expect(dialog.getByLabel('Tagi')).toHaveValue('gravel')
+  })
+
+  test('nadpisanie bez edycji zostawia tagi i ulubioną', async ({ page, isMobile }) => {
+    const rows = await signIn(page, (route, attempt) => attempt === 1 && !isMobile ? route.abort('connectionreset') : false)
+    const dialog = page.getByRole('dialog', { name: 'Zapisz trasę' })
+    const favorite = dialog.getByRole('button', { name: 'W ulubionych' })
+    if (isMobile) {
+      rows.set(loopRow.id, { ...loopRow, is_favorite: true })
+      await planRoute(page, isMobile)
+      await openLoop(page, isMobile)
+    } else {
+      // Na komputerze trasę, którą da się nadpisać, zostawia na ekranie „Na telefon”.
+      await openSave(page, isMobile)
+      await dialog.getByLabel('Nazwa trasy').fill('Moja pętla')
+      await dialog.getByLabel('Tagi').fill('trening')
+      await dialog.getByRole('button', { name: 'Dodaj do ulubionych' }).click()
+      await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await button(page, 'Na telefon').click()
+      await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
+      await page.keyboard.press('Escape')
+    }
+    // Dwa razy: drugie okno startuje z tego, co zapisało pierwsze.
+    for (let round = 0; round < (isMobile ? 2 : 1); round += 1) {
+      await button(page, 'Zapisz trasę').click()
+      await expect.soft(dialog.getByLabel('Tagi')).toHaveValue('trening')
+      await expect.soft(favorite).toBeVisible()
+      await button(page, 'Nadpisz').click()
+      await expect(dialog).toBeHidden()
+      expect([...rows.values()].map(row => [row.name, row.tags, row.is_favorite])).toEqual([['Moja pętla', ['trening'], true]])
+    }
   })
 
   test('trasa wyznaczona w czasie zapisu nie dostaje jego id', async ({ page, isMobile }) => {

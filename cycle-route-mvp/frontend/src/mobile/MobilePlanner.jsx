@@ -399,7 +399,7 @@ function ResultCard({ p, onExpand, handle, label }) {
               type="button"
               role="radio"
               aria-checked={p.selectedRouteIndex === alt.index}
-              onClick={() => p.setSelectedRouteIndex(alt.index)}
+              onClick={() => p.handleSelectVariant(alt.index)}
               className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
                 p.selectedRouteIndex === alt.index ? 'bg-ink text-white' : 'border-[1.5px] border-sand text-ink'
               }`}
@@ -423,7 +423,7 @@ function ResultCard({ p, onExpand, handle, label }) {
           type="button"
           aria-label="Zapisz trasę"
           onClick={p.handleSaveRouteClick}
-          disabled={p.isSavingRoute}
+          disabled={p.isSavingRoute || p.isLoadingRoute}
           className="grid h-12 place-items-center rounded-full bg-white text-ink disabled:opacity-60"
         >
           <IconBookmark size={22} />

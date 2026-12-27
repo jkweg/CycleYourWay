@@ -6,10 +6,20 @@ import { Button, Field, Notice, Spinner } from './components/ui/controls'
 import { SLOW_MESSAGE } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
 
-function SaveRouteModal({ isOpen, defaultName, isSaving, error = '', canOverwrite = false, onClose, onSave }) {
+function SaveRouteModal({
+  isOpen,
+  defaultName,
+  defaultTags = [],
+  defaultFavorite = false,
+  isSaving,
+  error = '',
+  canOverwrite = false,
+  onClose,
+  onSave,
+}) {
   const [name, setName] = useState(defaultName)
-  const [tagsText, setTagsText] = useState('')
-  const [isFavorite, setIsFavorite] = useState(false)
+  const [tagsText, setTagsText] = useState(defaultTags.join(', '))
+  const [isFavorite, setIsFavorite] = useState(defaultFavorite)
 
   const [attempt, setAttempt] = useState(0)
   // A successful save closes this window, so a save that ends here has failed.

@@ -145,8 +145,10 @@ function App() {
   const [showSaveRouteModal, setShowSaveRouteModal] = useState(false)
   const [showGoogleMapsExportNotice, setShowGoogleMapsExportNotice] = useState(false)
   const [savedRoutesRefreshKey, setSavedRoutesRefreshKey] = useState(0)
-  const [loadedSavedRouteId, setLoadedSavedRouteId] = useState(null)
-  const [loadedSavedRouteName, setLoadedSavedRouteName] = useState('')
+  // Id, name, tags and favourite mark of the saved route on screen; a shared one has no id.
+  const [loadedSavedRoute, setLoadedSavedRoute] = useState(null)
+  const loadedSavedRouteId = loadedSavedRoute?.id ?? null
+  const loadedSavedRouteName = loadedSavedRoute?.name || ''
   const [showOpenOnPhone, setShowOpenOnPhone] = useState(false)
   const [openOnPhoneTarget, setOpenOnPhoneTarget] = useState(null)
   const [rideRoute, setRideRoute] = useState(null)
@@ -367,9 +369,16 @@ function App() {
     startNewPlan()
     setRouteGeoJson(null)
     setSelectedRouteIndex(0)
-    setLoadedSavedRouteId(null)
-    setLoadedSavedRouteName('')
+    setLoadedSavedRoute(null)
     bumpRouteDisplay()
+  }
+
+  // Another variant is another plan. While a new route is being calculated the plan has already
+  // moved on, and starting over would cancel that calculation.
+  const handleSelectVariant = (index) => {
+    if (index === selectedRouteIndex) return
+    if (!isLoadingRoute) startNewPlan()
+    setSelectedRouteIndex(index)
   }
 
   const requestRoute = async (waypoints) => {
@@ -412,8 +421,7 @@ function App() {
       const primary = await withTimeout(fetchRoute(false), ROUTE_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
       if (planVersion !== planVersionRef.current) return
 
-      setLoadedSavedRouteId(null)
-      setLoadedSavedRouteName('')
+      setLoadedSavedRoute(null)
       setRouteGeoJson(primary)
       setSelectedRouteIndex(0)
       bumpRouteDisplay()
@@ -447,8 +455,7 @@ function App() {
       controller.abort()
       setRouteGeoJson(null)
       setSelectedRouteIndex(0)
-      setLoadedSavedRouteId(null)
-      setLoadedSavedRouteName('')
+      setLoadedSavedRoute(null)
       bumpRouteDisplay()
       const message = toUserMessage(requestError, 'Nie udało się wyznaczyć trasy.')
       setError(message)
@@ -816,7 +823,7 @@ function App() {
       const data = await withTimeout(fetchLoop(), LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
       if (planVersion !== planVersionRef.current) return
 
-      setLoadedSavedRouteId(null)
+      setLoadedSavedRoute(null)
       setRouteGeoJson(data)
       setSelectedRouteIndex(0)
       bumpRouteDisplay()
@@ -828,7 +835,7 @@ function App() {
       controller.abort()
       setRouteGeoJson(null)
       setSelectedRouteIndex(0)
-      setLoadedSavedRouteId(null)
+      setLoadedSavedRoute(null)
       bumpRouteDisplay()
       const message = toUserMessage(requestError, 'Nie udało się wyznaczyć pętli.')
       setError(message)
@@ -964,12 +971,16 @@ function App() {
 
       setSaveSuccessMessage(`${shouldUpdate ? 'Zaktualizowano' : 'Zapisano'} trasę „${payload.name}”.`)
       setSavedRoutesRefreshKey((current) => current + 1)
+      const savedRoute = { id: saved.id, name: payload.name, tags: payload.tags, isFavorite: payload.is_favorite }
       // The user moved on to another route: this one is saved, but what they see now stays.
-      if (planVersion !== planVersionRef.current) return
+      if (planVersion !== planVersionRef.current) {
+        // Another variant of the overwritten route still belongs to it and to its new details.
+        setLoadedSavedRoute((current) => (current?.id === saved.id ? savedRoute : current))
+        return
+      }
 
       startNewPlan()
-      setLoadedSavedRouteId(saved.id)
-      setLoadedSavedRouteName(payload.name)
+      setLoadedSavedRoute(savedRoute)
       setRouteGeoJson(geojsonToSave)
       setSelectedRouteIndex(0)
       setPlannerPanel('savedDetail')
@@ -1036,8 +1047,12 @@ function App() {
       setLockedPoint(null)
     }
 
-    setLoadedSavedRouteId(savedRoute.id)
-    setLoadedSavedRouteName(savedRoute.name || '')
+    setLoadedSavedRoute({
+      id: savedRoute.id,
+      name: savedRoute.name,
+      tags: savedRoute.tags,
+      isFavorite: savedRoute.isFavorite,
+    })
     setRouteGeoJson(cloneGeoJson(geojson))
     bumpRouteDisplay()
     setPlannerPanel('savedDetail')
@@ -1196,8 +1211,12 @@ function App() {
 
         if (planVersion === planVersionRef.current) {
           startNewPlan()
-          setLoadedSavedRouteId(routeId)
-          setLoadedSavedRouteName(routeName)
+          setLoadedSavedRoute({
+            id: routeId,
+            name: routeName,
+            tags: save.details?.tags,
+            isFavorite: save.details?.is_favorite,
+          })
         }
         setSavedRoutesRefreshKey((current) => current + 1)
         setSaveSuccessMessage(
@@ -1355,7 +1374,6 @@ function App() {
         geojson: data.geojson,
         distanceKm: data.distance_km != null ? Number(data.distance_km) : null,
       })
-      setLoadedSavedRouteId(null)
       setPlannerPanel('plan')
       setSaveSuccessMessage(`Wczytano udostępnioną trasę „${data.name}”.`)
       setPendingShareId(null)
@@ -1449,6 +1467,7 @@ function App() {
   const closeSharedRoute = () => {
     setPendingShareId(null)
     setShareProblem(null)
+    window.history.replaceState({}, '', window.location.pathname)
   }
 
   const handleMapClick = (latlng) => {
@@ -1732,7 +1751,7 @@ function App() {
               selectedRouteGeoJson,
               selectedFeature,
               selectedRouteIndex,
-              setSelectedRouteIndex,
+              handleSelectVariant,
               routeAlternatives,
               routeStats,
               selectedRouteSurfaces,
@@ -1832,7 +1851,7 @@ function App() {
           handleLoopSubmit={handleLoopSubmit}
           routeAlternatives={routeAlternatives}
           selectedRouteIndex={selectedRouteIndex}
-          setSelectedRouteIndex={setSelectedRouteIndex}
+          handleSelectVariant={handleSelectVariant}
           routeStats={routeStats}
           handleStartRide={handleStartRide}
           moreActionsOpen={moreActionsOpen}
@@ -1877,8 +1896,7 @@ function App() {
         setShowOnboarding={setShowOnboarding}
         legalDoc={legalDoc}
         showSaveRouteModal={showSaveRouteModal}
-        loadedSavedRouteName={loadedSavedRouteName}
-        loadedSavedRouteId={loadedSavedRouteId}
+        loadedSavedRoute={loadedSavedRoute}
         isSavingRoute={isSavingRoute}
         saveError={error}
         shareStatus={shareStatus}

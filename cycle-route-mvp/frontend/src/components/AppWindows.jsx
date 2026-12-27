@@ -27,8 +27,7 @@ export default function AppWindows({
   setShowOnboarding,
   legalDoc,
   showSaveRouteModal,
-  loadedSavedRouteName,
-  loadedSavedRouteId,
+  loadedSavedRoute,
   isSavingRoute,
   saveError,
   shareStatus,
@@ -92,10 +91,12 @@ export default function AppWindows({
         key={showSaveRouteModal ? 'save-open' : 'save-closed'}
         isOpen={showSaveRouteModal}
         defaultName={
-          loadedSavedRouteName ||
+          loadedSavedRoute?.name ||
           `Trasa ${new Date().toLocaleDateString('pl-PL')}`
         }
-        canOverwrite={Boolean(loadedSavedRouteId)}
+        defaultTags={loadedSavedRoute?.tags}
+        defaultFavorite={loadedSavedRoute?.isFavorite}
+        canOverwrite={Boolean(loadedSavedRoute?.id)}
         isSaving={isSavingRoute}
         error={saveError}
         onClose={() => setShowSaveRouteModal(false)}
