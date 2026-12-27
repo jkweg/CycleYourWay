@@ -47,6 +47,12 @@
         margin: 0;
         background: #fefae0;
       }
+      /* Android start: the page stays dark until the intro fades out. The WebView grows by the
+         system bars during loading and shows this colour in the new part first. */
+      .cyw-native-start,
+      .cyw-native-start body {
+        background: #283618;
+      }
       /* Before JS: dark intro background on a first visit, plain vanilla later
          (matches LoadingScreen / TopRouteBar, see src/lib/intro.ts). */
       #boot-splash {
@@ -65,7 +71,8 @@
       try {
         // The Android app plays its launch animation on every start: keep the dark splash.
         var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
-        if (!native && localStorage.getItem('cyw:intro-seen') === '1') document.documentElement.classList.add('cyw-returning')
+        if (native) document.documentElement.classList.add('cyw-native-start')
+        else if (localStorage.getItem('cyw:intro-seen') === '1') document.documentElement.classList.add('cyw-returning')
       } catch (e) {
         document.documentElement.classList.add('cyw-returning')
       }

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SplashScreen } from '@capacitor/splash-screen'
 import { BikeShapes } from './brand/BikeGlyph'
 import { Contours } from './ui/ornaments'
 import { prefersReducedMotion } from '../lib/intro'
+import { hideNativeSplash, showPageBackground } from '../lib/nativeStart'
 
 // Android app launch animation: the brand mark (taking over from the system
 // splash icon) fades out, then the bike rides in from the left, pauses in the
 // middle and rides off to the right, and the app opens. Plays on every cold
 // start; a tap skips it.
-const SPLASH_FADE_MS = 250
 const TOTAL_MS = 2600
 const REDUCED_MS = 700
 const EXIT_MS = 380
@@ -26,14 +25,18 @@ function NativeIntro({ onComplete }) {
   const finish = useCallback(() => {
     if (doneRef.current) return
     doneRef.current = true
+    showPageBackground()
     setExiting(true)
     window.setTimeout(() => onCompleteRef.current?.(), EXIT_MS)
   }, [])
 
   useEffect(() => {
-    SplashScreen.hide({ fadeOutDuration: SPLASH_FADE_MS }).catch(() => undefined)
+    const cancelHide = hideNativeSplash()
     const timer = window.setTimeout(finish, reduced ? REDUCED_MS : TOTAL_MS)
-    return () => window.clearTimeout(timer)
+    return () => {
+      cancelHide()
+      window.clearTimeout(timer)
+    }
   }, [finish, reduced])
 
   return (

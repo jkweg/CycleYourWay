@@ -7,6 +7,7 @@ import NativeIntro from './components/NativeIntro.jsx'
 import TopRouteBar from './components/TopRouteBar.jsx'
 import { hasSeenIntro, markIntroSeen, signalIntroDone } from './lib/intro'
 import { isNativePlatform } from './lib/platform'
+import { hideNativeSplash, showPageBackground } from './lib/nativeStart'
 import { setSystemBarsTone } from './lib/systemBars'
 import { applyPageMeta, pageFromPath } from './lib/pageMeta'
 import { LegalStandalone } from './components/LegalPage'
@@ -26,7 +27,10 @@ export default function Root() {
   useEffect(() => {
     document.getElementById('boot-splash')?.remove()
     setSystemBarsTone(firstRun ? 'dark' : 'light')
-    if (!firstRun) signalIntroDone()
+    if (firstRun) return undefined
+    signalIntroDone()
+    showPageBackground()
+    return hideNativeSplash()
   }, [firstRun])
 
   const finishIntro = () => {
