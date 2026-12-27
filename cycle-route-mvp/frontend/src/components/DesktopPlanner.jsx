@@ -195,7 +195,7 @@ export default function DesktopPlanner({
           <div className="md:hidden">{accountBar}</div>
 
           {saveSuccessMessage && (
-            <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-900">
+            <p className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
               {saveSuccessMessage}
             </p>
           )}

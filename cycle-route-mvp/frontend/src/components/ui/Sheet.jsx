@@ -51,7 +51,8 @@ function useLowViewport() {
  * Dialog in the app's style: a bottom sheet on phones (drag the handle down to
  * close), a centred card from `sm` up. Escape closes it, focus moves in and
  * back out, and the page behind does not scroll. With `header` the title sits on
- * a coloured background with contour lines, a wavy edge and one sticker.
+ * a coloured background with contour lines, a wavy edge and one sticker. On low screens the
+ * sticker and the description give way to the content, unless `keepDescription` is set.
  *
  * @param {{
  *   open: boolean,
@@ -63,7 +64,7 @@ function useLowViewport() {
  *   footer?: import('react').ReactNode,
  *   size?: 'sm' | 'md' | 'lg',
  *   tone?: 'vanilla' | 'ink',
- *   header?: { color: string, sticker?: 'kask' | 'mapa' | 'kubek' },
+ *   header?: { color: string, sticker?: 'kask' | 'mapa' | 'kubek', keepDescription?: boolean },
  * }} props
  */
 function Sheet({ open, onClose, eyebrow, title, description, children, footer, size = 'md', tone = 'vanilla', header }) {
@@ -198,7 +199,7 @@ function Sheet({ open, onClose, eyebrow, title, description, children, footer, s
                       id={descriptionId}
                       className={`text-[15px] ${
                         header
-                          ? `mt-1 leading-[1.35] text-ink [overflow-wrap:anywhere] ${low ? 'sr-only' : ''} ${header.sticker ? 'pr-9 sm:pr-12' : ''}`
+                          ? `mt-1 leading-[1.35] text-ink [overflow-wrap:anywhere] ${low && !header.keepDescription ? 'sr-only' : ''} ${header.sticker ? 'pr-9 sm:pr-12' : ''}`
                           : `mt-1.5 leading-relaxed ${tone === 'ink' ? 'text-vanilla-deep' : 'text-ink-muted'}`
                       }`}
                     >

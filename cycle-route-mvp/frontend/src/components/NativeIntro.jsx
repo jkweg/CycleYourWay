@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { BikeShapes } from './brand/BikeGlyph'
+import { Contours } from './ui/ornaments'
 import { prefersReducedMotion } from '../lib/intro'
 
 // Android app launch animation: the brand mark (taking over from the system
@@ -44,21 +45,15 @@ function NativeIntro({ onComplete }) {
         reduced ? 'native-intro--static' : ''
       }`}
     >
-      <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-        <g fill="none" stroke="rgba(252,108,38,0.12)" strokeWidth="1">
-          <path d="M-20 160 C 90 110 200 220 410 150" />
-          <path d="M-20 196 C 90 146 200 256 410 186" />
-          <path d="M-20 700 C 120 640 250 760 410 690" />
-        </g>
-      </svg>
+      <Contours dark />
       <div className="absolute left-1/2 top-1/2 h-[120px] w-[390px] -translate-x-1/2 -translate-y-1/2">
         <svg aria-hidden="true" className="ni-logo absolute left-[137px] top-[2px]" width="116" height="116" viewBox="0 0 116 116">
-          <circle cx="58" cy="58" r="50" fill="none" stroke="#FC6C26" strokeWidth="8" />
-          <path d="M 31 72 C 45 44 69 86 85 48" fill="none" stroke="#FFF4D6" strokeWidth="8" strokeLinecap="round" />
+          <circle cx="58" cy="58" r="50" fill="none" stroke="#ee5a36" strokeWidth="8" />
+          <path d="M 31 72 C 45 44 69 86 85 48" fill="none" stroke="#fefae0" strokeWidth="8" strokeLinecap="round" />
         </svg>
         <div className="ni-bike absolute left-[135px] top-[22px] h-[76px] w-[120px]">
           <svg className="ni-squat" width="120" height="76" viewBox="0 0 120 76" aria-hidden="true">
-            <BikeShapes tire="#FFFFFF" spoke="rgba(255,244,214,0.55)" hub="#2A1A12" spinning />
+            <BikeShapes tire="#FFFFFF" spoke="rgba(255,244,214,0.55)" hub="#283618" spinning />
           </svg>
         </div>
       </div>

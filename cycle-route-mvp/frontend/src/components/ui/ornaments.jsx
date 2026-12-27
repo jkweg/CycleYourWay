@@ -49,7 +49,8 @@ const CONTOURS = (() => {
   return d
 })()
 
-export function Contours({ className = '' }) {
+/** Contour lines like on a map. `dark` draws them light and thin over a dark full-screen background. */
+export function Contours({ className = '', dark = false }) {
   return (
     <svg
       aria-hidden="true"
@@ -57,7 +58,14 @@ export function Contours({ className = '' }) {
       preserveAspectRatio="xMidYMid slice"
       className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
     >
-      <path d={CONTOURS} fill="none" stroke="#283618" strokeOpacity=".13" strokeWidth="1.5" />
+      <path
+        d={CONTOURS}
+        fill="none"
+        stroke={dark ? '#fefae0' : '#283618'}
+        strokeOpacity={dark ? '.09' : '.13'}
+        strokeWidth="1.5"
+        vectorEffect={dark ? 'non-scaling-stroke' : undefined}
+      />
     </svg>
   )
 }
@@ -76,7 +84,11 @@ export function Wave({ color }) {
   )
 }
 
-/** Decoration of a coloured header: contour lines, the wavy lower edge and one sticker. */
+/**
+ * Decoration of a coloured header: contour lines, the wavy lower edge and one sticker.
+ *
+ * @param {{ edge?: string, sticker?: 'kask' | 'mapa' | 'kubek', stickerClassName?: string }} props
+ */
 export function HeaderArt({ edge = '#fefae0', sticker, stickerClassName = '' }) {
   return (
     <>

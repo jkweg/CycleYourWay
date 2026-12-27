@@ -7,6 +7,8 @@ import { SLOW_MESSAGE } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
 import { WRITE_TIMEOUT_MS } from './lib/withTimeout'
 
+const HEADER = { color: '#f3cf98', sticker: 'mapa' }
+
 function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, onClose, onSave }) {
   const [name, setName] = useState(defaultName)
   const [tagsText, setTagsText] = useState('')
@@ -45,6 +47,7 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
           ? 'Nadpisz wczytaną trasę albo zapisz ją jako nową.'
           : 'Nadaj nazwę, żeby łatwo ją potem odnaleźć.'
       }
+      header={HEADER}
       size="sm"
       footer={
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
