@@ -1747,6 +1747,13 @@
     padding: 0 11px;
     font-size: 15px;
   }
+  /* Up on the picture, clear of the name and the time of the ride. */
+  .zjazd .stamp {
+    width: 72px;
+    height: 81px;
+    padding: 11px;
+    bottom: 92px;
+  }
 }
 
 /* The sign alone; the name is still read aloud. */
