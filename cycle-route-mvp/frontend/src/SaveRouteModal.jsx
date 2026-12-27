@@ -20,13 +20,17 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, error = '', canOverwrit
     setFailed(!isSaving)
   }
   const isSlow = useWaitedFor(isSaving, 5000, attempt)
+  // The main button repeats a failed save the way it was started, never as the other kind.
+  const [mode, setMode] = useState(canOverwrite ? 'update' : 'insert')
+  const otherMode = mode === 'update' ? 'insert' : 'update'
 
-  const submit = (event, mode = 'insert') => {
+  const submit = (event, saveMode) => {
     event.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) return
     setAttempt((current) => current + 1)
-    onSave({ name: trimmed, tags: normalizeTags(tagsText), isFavorite }, mode)
+    setMode(saveMode)
+    onSave({ name: trimmed, tags: normalizeTags(tagsText), isFavorite }, saveMode)
   }
 
   const disabled = isSaving || !name.trim()
@@ -47,17 +51,17 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, error = '', canOverwrit
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" form="save-route-form" className="w-full sm:flex-1" disabled={disabled}>
             {isSaving && <Spinner />}
-            {isSaving ? 'Zapisywanie…' : failed ? 'Spróbuj ponownie' : canOverwrite ? 'Nadpisz' : 'Zapisz'}
+            {isSaving ? 'Zapisywanie…' : failed ? 'Spróbuj ponownie' : mode === 'update' ? 'Nadpisz' : 'Zapisz'}
           </Button>
           {canOverwrite && (
-            <Button tone="outline" className="w-full sm:flex-1" disabled={disabled} onClick={(event) => submit(event, 'insert')}>
-              Zapisz jako nową
+            <Button tone="outline" className="w-full sm:flex-1" disabled={disabled} onClick={(event) => submit(event, otherMode)}>
+              {otherMode === 'insert' ? 'Zapisz jako nową' : 'Nadpisz wczytaną'}
             </Button>
           )}
         </div>
       }
     >
-      <form id="save-route-form" className="space-y-4" onSubmit={(event) => submit(event, canOverwrite ? 'update' : 'insert')}>
+      <form id="save-route-form" className="space-y-4" onSubmit={(event) => submit(event, mode)}>
         <Field
           id="route-name"
           label="Nazwa trasy"

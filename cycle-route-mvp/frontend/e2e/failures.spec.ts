@@ -15,7 +15,29 @@ const geojson = {
     properties: { summary: { distance: 1121, duration: 300 } },
   }],
 }
+const loopRow = {
+  id: '33333333-3333-4333-8333-333333333333', user_id: USER.id, name: 'Moja pętla', mode: 'Loop', tags: ['trening'],
+  distance_km: 20.2, duration_seconds: 4200, is_favorite: false, created_at: '2026-12-01T10:00:00Z',
+  geojson: {
+    ...geojson,
+    features: [{
+      ...geojson.features[0],
+      geometry: { type: 'LineString', coordinates: [[19.95, 49.3, 820], [20.02, 49.3, 900], [20.02, 49.25, 960], [19.95, 49.3, 820]] },
+      properties: { summary: { distance: 20200, duration: 4200 } },
+    }],
+  },
+}
 const shared = { name: 'Zakopane', mode: 'AtoB', geojson, distance_km: 1.12, duration_seconds: 300 }
+
+/** Odpowiedź zatrzymana do chwili, w której test ją puści. */
+function gate() {
+  let release = () => undefined as void
+  const opened = new Promise<void>(resolve => { release = resolve })
+  return { opened, release }
+}
+
+/** Czas, w którym spóźniona odpowiedź zdążyłaby jeszcze coś zmienić na ekranie. */
+const settle = (page: Page) => page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 300) }))
 
 async function openPlanner(page: Page) {
   await page.goto('/')
@@ -132,9 +154,11 @@ test.describe('udostępniony link', () => {
 })
 
 test.describe('zapis trasy', () => {
+  type Row = { id: string; name: string; mode?: string; tags?: string[]; distance_km?: number }
+
   /** Baza na atrapie: `answer` decyduje, co przeglądarka dostanie po zapisaniu wiersza. */
   async function signIn(page: Page, answer: (route: Route, attempt: number) => unknown = () => false) {
-    const rows = new Map<string, { id: string; name: string }>()
+    const rows = new Map<string, Row>()
     let attempts = 0
     await page.route(SUPABASE + '/**', async route => {
       const request = route.request()
@@ -223,5 +247,164 @@ test.describe('zapis trasy', () => {
     await button(page, 'Na telefon').click()
     await expect(page.getByRole('dialog')).toBeVisible()
     expect(rows.size).toBe(1)
+  })
+
+  const summary = (page: Page, isMobile: boolean) =>
+    isMobile ? page.getByRole('region', { name: 'Podsumowanie trasy' }) : page.locator('main, body').first()
+  const distance = (page: Page, isMobile: boolean, km: RegExp) => summary(page, isMobile).getByText(km).first()
+
+  async function openLoop(page: Page, isMobile: boolean) {
+    if (isMobile) {
+      await button(page, 'Wstecz').click()
+      await button(page, 'Wstecz').click()
+    }
+    await button(page, /^Zapisane/).first().click()
+    await page.getByRole('listitem').filter({ hasText: 'Moja pętla' }).getByRole('button', { name: 'Pokaż' }).click()
+    await expect(distance(page, isMobile, /^20[.,]2/)).toBeVisible()
+  }
+
+  test('ponowienie „Zapisz jako nową” nie nadpisuje oryginału', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'wczytaną trasę zapisuje się ponownie na telefonie')
+    const rows = await signIn(page, (route, attempt) => attempt === 1 ? route.abort('connectionreset') : false)
+    rows.set(loopRow.id, loopRow)
+    await planRoute(page, isMobile)
+    await openLoop(page, isMobile)
+    await button(page, 'Zapisz trasę').click()
+    const dialog = page.getByRole('dialog', { name: 'Zapisz trasę' })
+    await dialog.getByLabel('Nazwa trasy').fill('Kopia')
+    await dialog.getByRole('button', { name: 'Zapisz jako nową' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => [row.name, row.tags])).toEqual([['Moja pętla', ['trening']], ['Kopia', []]])
+  })
+
+  test('spóźnione warianty nie podmieniają wczytanej trasy', async ({ page, isMobile }) => {
+    const rows = await signIn(page)
+    rows.set(loopRow.id, loopRow)
+    const { opened, release } = gate()
+    await page.route('**/api/route', async route => {
+      if (!route.request().postDataJSON().includeAlternatives) return route.fulfill({ json: geojson })
+      await opened
+      await route.fulfill({ json: { ...geojson, features: [...geojson.features, ...geojson.features] } })
+    })
+    await planRoute(page, isMobile)
+    await expect(distance(page, isMobile, /^1[.,]1/)).toBeVisible()
+    await openLoop(page, isMobile)
+    release()
+    await settle(page)
+    await expect(distance(page, isMobile, /^20[.,]2/)).toBeVisible()
+    if (!isMobile) return
+    await button(page, 'Zapisz trasę').click()
+    await button(page, 'Nadpisz').click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    expect([...rows.values()].map(row => [row.mode, row.distance_km])).toEqual([['Loop', 20.2]])
+  })
+
+  test('„Na telefon” po zgubionym zapisie zostawia nazwę użytkownika', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'przycisk jest tylko na komputerze')
+    const rows = await signIn(page, (route, attempt) => attempt === 1 ? route.abort('connectionreset') : false)
+    const dialog = await openSave(page, isMobile)
+    await dialog.getByLabel('Nazwa trasy').fill('Moja nazwa')
+    await dialog.getByLabel('Tagi').fill('gravel')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    await page.keyboard.press('Escape')
+    await button(page, 'Na telefon').click()
+    await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
+    expect([...rows.values()].map(row => [row.name, row.tags])).toEqual([['Moja nazwa', ['gravel']]])
+  })
+
+  test('spóźniony zapis nie podmienia trasy wczytanej później', async ({ page, isMobile }) => {
+    const { opened, release } = gate()
+    const rows = await signIn(page, async (_, attempt) => {
+      if (attempt === 1) await opened
+      return false
+    })
+    rows.set(loopRow.id, loopRow)
+    const dialog = await openSave(page, isMobile)
+    await dialog.getByLabel('Nazwa trasy').fill('Krótka')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect.poll(() => rows.size).toBe(2)
+    await page.keyboard.press('Escape')
+    await openLoop(page, isMobile)
+    release()
+    await expect(page.getByText('Zapisano trasę „Krótka”.')).toBeVisible()
+    await expect(distance(page, isMobile, /^20[.,]2/)).toBeVisible()
+    if (!isMobile) return
+    await button(page, 'Zapisz trasę').click()
+    await expect(dialog.getByLabel('Nazwa trasy')).toHaveValue('Moja pętla')
+    await button(page, 'Nadpisz').click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => [row.name, row.distance_km])).toEqual([['Moja pętla', 20.2], ['Krótka', 1.12]])
+  })
+
+  test('trasa wyznaczona w czasie zapisu nie dostaje jego id', async ({ page, isMobile }) => {
+    const { opened, release } = gate()
+    const rows = await signIn(page, async (route, attempt) => {
+      if (attempt === 1) await opened
+      return attempt === 2 ? route.abort('connectionreset') : false
+    })
+    const dialog = await openSave(page, isMobile)
+    await dialog.getByLabel('Nazwa trasy').fill('Krótka')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect.poll(() => rows.size).toBe(1)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    if (isMobile) await button(page, 'Wstecz').click()
+    await (isMobile ? page.getByRole('tab', { name: 'Pętla' }) : button(page, 'Pętla treningowa')).click()
+    await button(page, isMobile ? 'Wyznacz pętlę' : 'Wygeneruj pętlę').click()
+    await expect(distance(page, isMobile, /^20[.,]2/)).toBeVisible()
+    await button(page, 'Zapisz trasę').click()
+    await dialog.getByLabel('Nazwa trasy').fill('Pętla')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    release()
+    await settle(page)
+    await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => [row.name, row.distance_km])).toEqual([['Krótka', 1.12], ['Pętla', 20.2]])
+  })
+})
+
+test.describe('spóźniona odpowiedź nie zmienia nowszego planu', () => {
+  for (const change of ['cel', 'pętla'] as const) {
+    test(`trasa, gdy zmienił się ${change === 'cel' ? 'cel' : 'rodzaj trasy'}`, async ({ page, isMobile }) => {
+      const { opened, release } = gate()
+      await page.route('**/api/route', async route => {
+        await opened
+        await route.fulfill({ json: geojson })
+      })
+      const request = page.waitForRequest('**/api/route')
+      await planRoute(page, isMobile)
+      await request
+      if (change === 'cel') await page.getByPlaceholder(isMobile ? 'Dokąd jedziesz?' : 'Adres lub miejsce docelowe').fill('Gubałówka')
+      else if (isMobile) await page.getByRole('tab', { name: 'Pętla' }).click()
+      else await button(page, 'Pętla treningowa').click()
+      release()
+      await settle(page)
+      await expect(button(page, isMobile ? 'Jedź' : 'Nawiguj')).toHaveCount(0)
+      const submit = change === 'cel' ? 'Wyznacz trasę' : isMobile ? 'Wyznacz pętlę' : 'Wygeneruj pętlę'
+      await expect(button(page, submit)).toBeVisible()
+    })
+  }
+
+  test('adres nie kasuje gotowej trasy', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'przycisk „Szukaj” jest tylko na komputerze')
+    const { opened, release } = gate()
+    await planRoute(page, false)
+    await expect(button(page, 'Nawiguj')).toBeVisible()
+    await page.route('**/api/geocode?*', async route => {
+      await opened
+      await route.fulfill({ json: { results: [{ name: 'Kraków', lat: 50.06, lon: 19.94 }] } })
+    })
+    await button(page, 'Szukaj').first().click()
+    await button(page, 'Wyznacz trasę').click()
+    await expect(button(page, 'Nawiguj')).toBeVisible()
+    release()
+    await expect(button(page, '...')).toHaveCount(0)
+    await settle(page)
+    await expect(button(page, 'Nawiguj')).toBeVisible()
+    await expect(page.getByPlaceholder('Adres lub miejsce startu')).toHaveValue('Zakopane')
   })
 })
