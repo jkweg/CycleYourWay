@@ -33,6 +33,7 @@ export default function DesktopPlanner({
   openSavedPanel,
   plannerPanel,
   saveSuccessMessage,
+  savingMessage,
   handleLoadSavedRoute,
   handleRideSavedRoute,
   handleOpenSavedRouteOnPhone,
@@ -203,9 +204,9 @@ export default function DesktopPlanner({
 
           <div className="md:hidden">{accountBar}</div>
 
-          {saveSuccessMessage && (
-            <p className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
-              {saveSuccessMessage}
+          {(savingMessage || saveSuccessMessage) && (
+            <p role="status" className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
+              {savingMessage || saveSuccessMessage}
             </p>
           )}
         </div>
@@ -621,9 +622,7 @@ export default function DesktopPlanner({
         )}
         {(plannerPanel === 'saved' || plannerPanel === 'savedDetail') && error && (
           <div className="shrink-0 p-6 pt-0">
-            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
-              {error}
-            </p>
+            <Notice tone="error">{error}</Notice>
           </div>
         )}
       </aside>

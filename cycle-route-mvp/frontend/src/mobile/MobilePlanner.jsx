@@ -162,7 +162,7 @@ function PrimaryAction({ onClick, disabled, busy = false, children }) {
 }
 
 function SheetMessages({ p }) {
-  if (!p.error && !p.saveSuccessMessage) return null
+  if (!p.error && !p.saveSuccessMessage && !p.savingMessage) return null
   return (
     <div className="space-y-2">
       {p.error && (
@@ -170,6 +170,7 @@ function SheetMessages({ p }) {
           {p.error}
         </p>
       )}
+      {p.savingMessage && <Notice>{p.savingMessage}</Notice>}
       {p.saveSuccessMessage && (
         <p role="status" className="rounded-2xl border border-[#b5cf6b] bg-sage-soft px-4 py-3 text-sm font-medium text-[#3f4a1f]">
           {p.saveSuccessMessage}
@@ -503,18 +504,23 @@ function DetailsSheet({ p, onCollapse, handle, label }) {
             </div>
           </div>
         )}
+        {p.savingMessage && <Notice>{p.savingMessage}</Notice>}
         <div className="grid grid-cols-4 gap-2">
           {[
-            { label: 'Zapisz', icon: IconBookmark, onClick: p.handleSaveRouteClick },
+            {
+              label: 'Zapisz', icon: IconBookmark, onClick: p.handleSaveRouteClick,
+              disabled: p.isSavingRoute || p.isLoadingRoute,
+            },
             { label: 'GPX', icon: IconDownload, onClick: p.handleExportToGpx },
             { label: 'Google Maps', icon: IconExternalLink, onClick: p.handleExportToGoogleMaps },
             { label: 'Wyczyść', icon: IconTrash, onClick: p.clearCurrentPlan },
-          ].map(({ label, icon: Icon, onClick }) => (
+          ].map(({ label, icon: Icon, onClick, disabled }) => (
             <button
               key={label}
               type="button"
               onClick={onClick}
-              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-cream text-[11px] font-semibold text-ink"
+              disabled={disabled}
+              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-cream text-[11px] font-semibold text-ink disabled:opacity-60"
             >
               <Icon size={20} className="text-burnt-orange-dark" />
               {label}

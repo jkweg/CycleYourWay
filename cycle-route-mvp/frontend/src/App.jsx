@@ -88,9 +88,9 @@ function App() {
   // Moves on with every change of the plan, so an answer meant for an older one is ignored.
   const planVersionRef = useRef(0)
   const routeRequestCountRef = useRef(0)
-  // Id and details of a save that was not confirmed yet. Repeating it must reuse them, or a save
-  // whose answer got lost would leave a second copy. A changed plan starts afresh.
-  const unconfirmedSaveRef = useRef(null)
+  // Id and details of saves that were not confirmed yet, by the route they belong to. Repeating
+  // one must reuse them, or a save whose answer got lost would leave a second copy.
+  const unconfirmedSavesRef = useRef(new WeakMap())
   const latestPointsRef = useRef({})
   const [routeMode, setRouteMode] = useState('AtoB')
   const [plannerPanel, setPlannerPanel] = useState('plan')
@@ -168,7 +168,12 @@ function App() {
   const [shareAttempt, setShareAttempt] = useState(0)
   const isShareSlow = useWaitedFor(Boolean(pendingShareId) && !shareProblem, 3000, shareAttempt)
   const [routeDisplayKey, setRouteDisplayKey] = useState(0)
-  const [isSavingRoute, setIsSavingRoute] = useState(false)
+  // One save at a time: only the end of a save clears this, no matter what the plan is by then.
+  const [savingRoute, setSavingRoute] = useState(null)
+  const isSavingRoute = savingRoute !== null
+  const savingMessage = isSavingRoute && !showSaveRouteModal
+    ? `Zapisuję trasę „${savingRoute.name}”… Następną zapiszesz, gdy ten zapis się skończy.`
+    : ''
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('')
   const [view, setView] = useState(() => (OPENS_IN_PLANNER ? 'planner' : 'landing'))
   // Mobile shell bottom sheet: home → plan → result → details, or saved.
@@ -360,9 +365,7 @@ function App() {
     planVersionRef.current += 1
     routeAbortRef.current?.abort()
     loopAbortRef.current?.abort()
-    unconfirmedSaveRef.current = null
     setIsLoadingRoute(false)
-    setIsSavingRoute(false)
     return planVersionRef.current
   }
 
@@ -891,25 +894,27 @@ function App() {
     setShowSaveRouteModal(true)
   }
 
-  // The save to repeat for this plan, or a new one. An older plan never lends its id to a newer.
-  const getUnconfirmedSave = (userId, planVersion) => {
-    if (planVersion !== planVersionRef.current) return { userId, id: createRideSessionId() }
-    if (unconfirmedSaveRef.current?.userId !== userId) {
-      unconfirmedSaveRef.current = { userId, id: createRideSessionId() }
+  // The save to repeat for this route, or a new one.
+  const getUnconfirmedSave = (userId, feature) => {
+    let save = unconfirmedSavesRef.current.get(feature)
+    if (save?.userId !== userId) {
+      save = { userId, id: createRideSessionId() }
+      unconfirmedSavesRef.current.set(feature, save)
     }
-    return unconfirmedSaveRef.current
+    return save
   }
 
   const handleSaveRouteConfirm = async (routeDraft, saveMode = 'insert') => {
-    const planVersion = planVersionRef.current
-    setIsSavingRoute(true)
-    setError('')
-    setSaveSuccessMessage('')
-
+    if (isSavingRoute) return
     const draft =
       typeof routeDraft === 'string'
         ? { name: routeDraft, tags: [], isFavorite: false }
         : routeDraft || { name: '', tags: [], isFavorite: false }
+
+    const planVersion = planVersionRef.current
+    setSavingRoute({ name: draft.name })
+    setError('')
+    setSaveSuccessMessage('')
 
     try {
       const authUser = await getSignedInUser()
@@ -963,11 +968,12 @@ function App() {
 
       let saved
       if (shouldUpdate) {
-        saved = await updateSavedRoute(loadedSavedRouteId, authUser.id, payload)
+        saved = await updateSavedRoute(loadedSavedRouteId, authUser.id, payload, routeGeoJson.saved_at)
       } else {
-        const save = getUnconfirmedSave(authUser.id, planVersion)
+        const save = getUnconfirmedSave(authUser.id, selected)
         save.details = { name: payload.name, tags: payload.tags, is_favorite: payload.is_favorite }
         saved = await insertSavedRoute(save.id, authUser.id, payload)
+        unconfirmedSavesRef.current.delete(selected)
       }
 
       setSaveSuccessMessage(`${shouldUpdate ? 'Zaktualizowano' : 'Zapisano'} trasę „${payload.name}”.`)
@@ -990,7 +996,7 @@ function App() {
       const message = toUserMessage(saveError, 'Nie udało się zapisać trasy.')
       setError(planVersion === planVersionRef.current ? message : `Trasa „${draft.name}”: ${message}`)
     } finally {
-      if (planVersion === planVersionRef.current) setIsSavingRoute(false)
+      setSavingRoute(null)
     }
   }
 
@@ -1168,8 +1174,9 @@ function App() {
       return
     }
 
+    if (isSavingRoute) return
     const planVersion = planVersionRef.current
-    setIsSavingRoute(true)
+    setSavingRoute({ name: currentRouteName })
     setError('')
     try {
       let routeId = loadedSavedRouteId
@@ -1198,7 +1205,7 @@ function App() {
           ROUTE_NAME_MAX,
         )
 
-        const save = getUnconfirmedSave(authUser.id, planVersion)
+        const save = getUnconfirmedSave(authUser.id, selected)
         const saved = await insertSavedRoute(save.id, authUser.id, {
           name: autoName,
           ...save.details,
@@ -1207,6 +1214,7 @@ function App() {
           distance_km: summary ? Math.round((summary.distanceMeters / 1000) * 100) / 100 : null,
           duration_seconds: summary ? Math.round(summary.durationSeconds) : null,
         })
+        unconfirmedSavesRef.current.delete(selected)
         routeId = saved.id
         routeName = saved.name
 
@@ -1233,7 +1241,7 @@ function App() {
     } catch (phoneError) {
       setError(toUserMessage(phoneError, 'Nie udało się przygotować linku na telefon.'))
     } finally {
-      if (planVersion === planVersionRef.current) setIsSavingRoute(false)
+      setSavingRoute(null)
     }
   }
 
@@ -1705,6 +1713,7 @@ function App() {
               error,
               canRetryRoute,
               saveSuccessMessage,
+              savingMessage,
               routeMode,
               handleRouteModeChange,
               startPoint,
@@ -1792,6 +1801,7 @@ function App() {
           openSavedPanel={openSavedPanel}
           plannerPanel={plannerPanel}
           saveSuccessMessage={saveSuccessMessage}
+          savingMessage={savingMessage}
           handleLoadSavedRoute={handleLoadSavedRoute}
           handleRideSavedRoute={handleRideSavedRoute}
           handleOpenSavedRouteOnPhone={handleOpenSavedRouteOnPhone}
