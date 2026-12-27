@@ -1,31 +1,12 @@
+import { SECTIONS, goToSection } from './jump'
 import { DESCENT_LINE } from './shapes'
 import { tidy } from './text'
 
-const SECTIONS = [
-  { id: 'plan', label: 'Jak to działa' },
-  { id: 'navigation', label: 'Nawigacja' },
-  { id: 'history', label: 'Historia jazd' },
-]
-
-function goToSection(event, id) {
-  event.preventDefault()
-  const section = document.getElementById(id)
-  section?.scrollIntoView()
-  // Keyboard and screen reader users continue from the section, not from the menu.
-  section?.focus({ preventScroll: true })
-}
-
-const SectionLinks = () =>
-  SECTIONS.map(({ id, label }) => (
-    <a key={id} href={`#${id}`} onClick={(event) => goToSection(event, id)}>
-      {label}
-    </a>
-  ))
-
-/** Real address for a new tab, a window in the app for a plain click. */
-function AppLink({ href, onOpen, children }) {
+/** Real address for a new tab, an action in the app for a plain click. */
+function AppLink({ href, onOpen, className, children }) {
   return (
     <a
+      className={className}
       href={href}
       onClick={(event) => {
         event.preventDefault()
@@ -36,6 +17,13 @@ function AppLink({ href, onOpen, children }) {
     </a>
   )
 }
+
+const SectionLinks = () =>
+  SECTIONS.map(({ id, label }) => (
+    <AppLink key={id} href={`#${id}`} onOpen={() => goToSection(id)}>
+      {label}
+    </AppLink>
+  ))
 
 export function ArrowButton({ onClick, children }) {
   return (
@@ -55,14 +43,7 @@ export function Header({ isSignedIn, onGoHome, onOpenAccount, onStartPlanning })
     <>
       <header>
         <div className="bar">
-          <a
-            className="logo"
-            href="/"
-            onClick={(event) => {
-              event.preventDefault()
-              onGoHome()
-            }}
-          >
+          <AppLink className="logo" href="/" onOpen={onGoHome}>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="12" fill="#731414" />
               <path
@@ -74,7 +55,7 @@ export function Header({ isSignedIn, onGoHome, onOpenAccount, onStartPlanning })
               />
             </svg>
             <span>Cycle Your Way</span>
-          </a>
+          </AppLink>
           <nav aria-label="Główna">
             <SectionLinks />
           </nav>

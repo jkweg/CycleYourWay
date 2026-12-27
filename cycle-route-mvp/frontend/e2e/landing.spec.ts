@@ -127,3 +127,50 @@ test('ograniczony ruch: cała treść jest widoczna bez animacji', async ({ page
     await expect(heading).toHaveCSS('opacity', '1')
   }
 })
+
+/** Clicks a link of the top bar in the first frame, while the page is only its opening view. */
+async function clickBeforeSections(page: Page, name: string, thenScrolls = false) {
+  await page.addInitScript(() => localStorage.setItem('cyw:intro-seen', '1'))
+  await page.route('**/mountains*', () => {}) // The opening picture never comes.
+  await page.goto('/', { waitUntil: 'commit' })
+  const early = await page.waitForFunction(
+    ([label, scrolls]) => {
+      const link = [...document.querySelectorAll<HTMLElement>('header nav a')].find(a => a.textContent === label)
+      if (!link) return null
+      const sectionsMissing = !document.getElementById('navigation')
+      link.click()
+      if (scrolls) link.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 }))
+      return { sectionsMissing }
+    },
+    [name, thenScrolls] as const,
+  )
+  expect(await early.jsonValue()).toEqual({ sectionsMissing: true })
+  await expect(page.locator('footer')).toBeAttached()
+}
+
+const distanceFromTop = (page: Page, id: string) =>
+  page.evaluate(id => Math.round(document.getElementById(id)!.getBoundingClientRect().top), id)
+
+test('kliknięcie w pasku przed załadowaniem sekcji też do niej prowadzi', async ({ page }) => {
+  await clickBeforeSections(page, 'Nawigacja')
+  await expect(page.locator('#navigation')).toBeFocused()
+  await expect.poll(() => distanceFromTop(page, 'navigation').then(Math.abs)).toBeLessThan(5)
+})
+
+test('czekający skok przepada, gdy ktoś sam zacznie przewijać', async ({ page }) => {
+  await clickBeforeSections(page, 'Nawigacja', true)
+  await page.waitForTimeout(300)
+  await expect(page.locator('#navigation')).not.toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(5)
+})
+
+test('adres z kotwicą i linki w stopce prowadzą do sekcji', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cyw:intro-seen', '1'))
+  await page.goto('/#history')
+  await expect(page.locator('#history')).toBeFocused()
+  await expect.poll(() => distanceFromTop(page, 'history').then(Math.abs)).toBeLessThan(5)
+
+  await page.locator('footer').getByRole('link', { name: 'Nawigacja' }).click()
+  await expect(page.locator('#navigation')).toBeFocused()
+  await expect.poll(() => distanceFromTop(page, 'navigation').then(Math.abs)).toBeLessThan(5)
+})

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Footer, Header } from './Frame'
+import { finishJump, watchForChangeOfMind } from './jump'
 import { Forest, Hero, History, Navigation, Plan, Valley } from './Sections'
 import { setOpening, startScene } from './scene'
 import './zjazd.css'
@@ -71,9 +72,13 @@ export default function Zjazd({
 
   useLayoutEffect(paintBrowserSky, [])
   useLayoutEffect(() => {
-    if (whole) return startScene(rootRef.current)
-    setOpening(rootRef.current)
-    return undefined
+    if (!whole) {
+      setOpening(rootRef.current)
+      return watchForChangeOfMind()
+    }
+    const stopScene = startScene(rootRef.current)
+    finishJump()
+    return stopScene
   }, [whole])
   useEffect(() => {
     if (whole) return undefined
