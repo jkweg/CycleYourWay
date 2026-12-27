@@ -41,7 +41,7 @@ for (const android of [true, false]) {
       // Inaczej ekran startowy zasłaniałby komunikat jeszcze przez kilka sekund.
       await expect
         .poll(() => page.evaluate(() => (window as unknown as { nativeCalls: string[] }).nativeCalls), { timeout: 2000 })
-        .toEqual(['SplashScreen.hide'])
+        .toEqual(['StartScreen.hide'])
     }
 
     // Ponowienie bez skutku: znów komunikat, bez samoczynnych przeładowań.

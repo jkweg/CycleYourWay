@@ -166,7 +166,7 @@
           var native = window.Capacitor
           if (native && native.isNativePlatform && native.isNativePlatform() && native.nativePromise) {
             setTimeout(function () {
-              native.nativePromise('SplashScreen', 'hide', {}).catch(function () {})
+              native.nativePromise('StartScreen', 'hide', {}).catch(function () {})
             }, 600)
           }
         }

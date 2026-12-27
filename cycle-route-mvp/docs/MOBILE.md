@@ -86,7 +86,7 @@ Aplikacja nasłuchuje `appUrlOpen` i ustawia `pendingRideId` / `pendingShareId`.
 
 - Przycisk/gest wstecz (`lib/backButton.js`): zamyka najwyższe okno lub panel (dokumenty, uprawnienia, logowanie, zapis, profil, samouczek, menu, zapisane trasy); gdy nic nie jest otwarte — aplikacja idzie w tło (jazda się nie przerywa).
 - Paski systemowe: Capacitor 8 `SystemBars` (`insetsHandling: css`) wstrzykuje `--safe-area-inset-*`; CSS używa `var(--safe-area-inset-*, env(...))`. Ikony pasków jasne na ciemnym intro i w nawigacji, ciemne na waniliowej aplikacji (`lib/systemBars.ts`).
-- Splash: ciemnozielone tło `#283618` z logo (Android 12+: `windowSplashScreenBackground` i `drawable/splash_icon.xml`), potem pierwsze uruchomienie pokazuje intro z rowerem, kolejne — od razu planer. Ekran startowy znika, gdy strona wypełni cały ekran (`lib/nativeStart.ts`), najpóźniej po 10 s.
+- Splash: ciemnozielone tło `#283618` z logo (Android 12+: `windowSplashScreenBackground` i `drawable/splash_icon.xml`), potem pierwsze uruchomienie pokazuje intro z rowerem, kolejne — od razu planer. Ekran startowy znika, gdy strona wypełni cały ekran (`lib/nativeStart.ts`), najpóźniej po 10 s. Chowa go `StartScreenPlugin.java` na wątku ekranu: `SplashScreen.hide()` wywołane z JS działa na innym wątku i czasem zamykało aplikację. Gdy aplikacja nie ruszy, `index.html` pokazuje komunikat z przyciskiem „Spróbuj ponownie”.
 
 ## Mapa
 
