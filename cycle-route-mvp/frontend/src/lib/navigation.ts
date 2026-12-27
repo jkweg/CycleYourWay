@@ -232,7 +232,7 @@ export const findNearestIndex = (
 export const formatDistance = (meters: number): string => {
   if (!Number.isFinite(meters)) return '—'
   if (meters < 1000) return `${Math.round(meters / 10) * 10} m`
-  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`
+  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0).replace('.', ',')} km`
 }
 
 export const formatDuration = (seconds: number): string => {

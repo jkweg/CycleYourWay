@@ -23,10 +23,10 @@ function LoopDistanceControl({ value, onChange }) {
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
-        <label htmlFor="loop-distance-range" className="text-[15px] font-bold text-[#4a3226]">
+        <label htmlFor="loop-distance-range" className="text-[15px] font-bold text-[#283618]">
           Dystans
         </label>
-        <div className="flex items-center gap-1 rounded-xl border-2 border-[#C4A574] bg-white px-2.5 py-1.5 focus-within:border-[#FC6C26] focus-within:ring-2 focus-within:ring-[#FC6C26]/25">
+        <div className="flex items-center gap-1 rounded-2xl border-2 border-sand bg-cream px-3 py-1.5 focus-within:border-sage focus-within:ring-4 focus-within:ring-sage/20">
           <input
             id="loop-distance-input"
             type="text"
@@ -49,9 +49,9 @@ function LoopDistanceControl({ value, onChange }) {
                 event.currentTarget.blur()
               }
             }}
-            className="w-12 bg-transparent text-right text-base font-bold tabular-nums text-[#FC6C26] outline-none"
+            className="w-[62px] bg-transparent text-right font-display text-[34px] leading-none tabular-nums text-wine outline-none"
           />
-          <span className="text-sm font-bold text-[#FC6C26]">km</span>
+          <span className="self-end pb-1 text-sm font-bold text-ink">km</span>
         </div>
       </div>
       <input
@@ -62,9 +62,10 @@ function LoopDistanceControl({ value, onChange }) {
         step={1}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="loop-distance-range h-2.5 w-full cursor-pointer appearance-none rounded-lg bg-[#f5d0b8]"
+        style={{ '--f': `${((value - MIN_KM) / (MAX_KM - MIN_KM)) * 100}%` }}
+        className="loop-distance-range w-full"
       />
-      <div className="mt-1 flex justify-between text-xs text-stone-500">
+      <div className="-mt-1 flex justify-between text-xs text-stone-500">
         <span>{MIN_KM} km</span>
         <span>{MAX_KM} km</span>
       </div>

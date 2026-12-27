@@ -34,55 +34,74 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | PR #13, czeka na sprawdzenie podglądu przez właściciela |
-| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | do zrobienia |
-| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | PR #16, sprawdzony |
+| W1 | **Pamięć podręczna.** W `vercel.json`: pliki `/assets/*` z `public, max-age=31536000, immutable`, a brakujący plik w `/assets/` zwraca 404 zamiast HTML-a. Sprawdzić `curl -I` na podglądzie Vercela oraz że `/privacy` i `/terms` nadal działają. | gotowe 22.12.2026 |
+| W2 | **Podział `App.jsx` i głównej paczki.** Okna (profil, logowanie, zapisane trasy, zapis, QR, dokumenty), planer na komputer i Sentry wczytywane dopiero, gdy są potrzebne. Najpierw osobny PR z samym przeniesieniem kodu, bez zmiany działania. Cel: poniżej 130 kB gzip. | część 1 gotowa 22.12.2026; część 2 do zrobienia |
+| W3 | **Skakanie układu.** Znaleźć, co przesuwa się przy pierwszej wizycie (podejrzani: wczytanie fontów i litery w hero), i naprawić. Cel: CLS poniżej 0,1. | gotowe 22.12.2026 |
 | W4 | **Intro.** Przygotować wersję ok. 1,2 s, która nie czeka na pełne wczytanie strony, i pokazać właścicielowi obie na podglądzie. Wdrożyć dopiero po jego decyzji. | do zrobienia |
-| W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | do zrobienia |
-| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | w toku |
+| W5 | **Wykres wysokości.** Zastąpić Recharts własnym wykresem SVG o tym samym wyglądzie i zachowaniu (wskazanie punktu, opisy osi). Cel: poniżej 15 kB gzip. | gotowe 27.12.2026 (PR #27) |
+| W6 | **Fonty.** Usunąć nieużywany Great Vibes, wczytywać tylko potrzebne odmiany i zestawy znaków (`latin`, `latin-ext`), wstępnie ładować te z pierwszego ekranu. | gotowe 22.12.2026 |
 | W7 | **Szybsza mapa.** Wcześniejsze połączenie z MapTilerem i wczytanie kodu planera, zanim użytkownik kliknie (np. gdy strona główna jest bezczynna). Cel: poniżej 3 s. | do zrobienia |
 | W8 | **Strażnik rozmiaru.** Krok w CI, który nie przepuszcza PR, gdy główna paczka przekroczy ustalony limit. | do zrobienia |
 | W9 | **API.** Po etapie 0 zmierzyć czas wyznaczenia trasy i pętli, także po dłuższej bezczynności serwera. Zaproponować poprawki z liczbami. | do zrobienia |
-| W10 | **Wyjątek mapy przy szybkim „Jedź”.** Na telefonie kliknięcie „Jedź” w trakcie przybliżania mapy sporadycznie wywołuje błąd Leaflet `_leaflet_pos` (`PlannerMap.jsx`), choć jazda trwa dalej. Znalezione przy K1. Warunek: test, który wywołuje ten błąd przed poprawką i przechodzi po niej. Zrobić po W2. | do zrobienia |
-| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | do zrobienia |
-| W12 | **Późniejszy start service workera.** Po W1 pierwsza wizyta pobiera w tle ok. 180 kB więcej. Zacząć to pobieranie dopiero po intro i zmierzyć przed i po. | do zrobienia |
+| W10 | **Wyjątek mapy przy szybkim „Jedź”.** Na telefonie kliknięcie „Jedź” w trakcie przybliżania mapy sporadycznie wywołuje błąd Leaflet `_leaflet_pos` (`PlannerMap.jsx`), choć jazda trwa dalej. Znalezione przy K1. Warunek: test, który wywołuje ten błąd przed poprawką i przechodzi po niej. Zrobić po W2. | gotowe 27.12.2026 (PR #32) |
+| W11 | **Ślad jazdy ginie przy dwóch kartach.** Gdy w drugiej karcie wisi „Jazda wstrzymana”, co 10 s nadpisuje ona nowszy ślad z karty, w której trwa jazda (`App.jsx`, `RideView.jsx`, `lib/rideDraftStore.js`). Dotyczy też obecnej produkcji. Warunek: wstrzymana kopia nigdy nie nadpisuje nowszego śladu, jest na to test. Zrobić przed W2. | scalone 22.12.2026, poprawki w W16 |
+| W12 | **Późniejszy start service workera.** Po W1 pierwsza wizyta pobiera w tle ok. 180 kB więcej. Zacząć to pobieranie dopiero po intro i zmierzyć przed i po. Przy okazji: po pierwszej wizycie fonty nie trafiają do pamięci service workera, dopiero po drugiej. Mają tam być od razu, bez podwójnego pobierania. Stroną startową offline ma być tylko strona główna: dziś zapisuje się każda otwarta strona, także `/privacy` i `/terms`, które po U6 mają własny HTML. | do zrobienia |
+| W13 | **Supabase bez zbędnych części.** Główna paczka zawiera nieużywane moduły Supabase (realtime, storage, functions); szacowany zysk ok. 20 kB gzip. Zmiana dotyczy `supabaseClient.ts`, czyli logowania, więc osobny PR po części 2 zadania W2 i dokładne sprawdzenie logowania, zapisu, udostępniania i odzyskiwania hasła. | do zrobienia |
+| W14 | **Lżejsze zgłaszanie błędów.** `lib/monitoring.ts` pobiera całe Sentry (ok. 156 kB gzip) przy każdym błędzie, nawet gdy zgłaszanie jest wyłączone. Bez ustawionego adresu nie pobierać nic, a z nim tylko potrzebne funkcje (szacunek: 29 kB) i po wczytaniu strony. Włączenie zgłaszania na produkcji to osobna decyzja właściciela. | do zrobienia |
+| W15 | **Niestabilne testy jazdy w WebKit.** Po połączeniu W11 i K2 testy `e2e/ride-tabs.spec.ts` w WebKit raz przechodzą, raz nie: brakuje jednego, najnowszego punktu śladu. Ustalić, czy winny jest test, czy aplikacja, i naprawić bez osłabiania testu. Warunek: 20 powtórzeń każdego testu w WebKit bez błędu. Blokuje scalanie kolejnych PR-ów. | gotowe 27.12.2026 (PR #29). Winna była aplikacja: punkt GPS tuż po „Wznów” przepadał |
+| W16 | **Poprawki po W11.** (1) Gdy przeglądarka wyczyści dane w trakcie jazdy, „Zakończ” gubi ślad, który wciąż jest w pamięci. (2) Gdy baza przeglądarki nie odpowiada, „Zakończ” i „Wznów” nic nie robią. (3) Przerwa po zamknięciu karty dolicza się do czasu jazdy. Warunek: na każdy punkt test, który nie przechodzi przed poprawką. | gotowe 27.12.2026 (PR #30); drobne resztki w W18 |
+| W17 | **Kadr mapy po otwarciu linku.** Na komputerze otwarcie `?share=` czasem ustawia mapę tak, że koniec trasy jest poza ekranem (6 na 20 otwarć, na telefonie 0 na 20). Błąd starszy niż W2. Przypuszczalna przyczyna (z czytania kodu, do potwierdzenia): pasek szczegółów zmniejsza mapę już po dopasowaniu trasy, a Leaflet nie dostaje `invalidateSize`. Warunek: 20 otwarć z rzędu z całą trasą na ekranie i test. Robi Interfejs po U8. | do zrobienia |
+| W18 | **Resztki po W16 (drobne).** (1) Zapis jazdy, który trwa ponad 2 s, pokazuje fałszywy błąd, choć ślad się zapisuje. (2) Jazda rozpoczęta przed aktualizacją z PR #30, z przerwami w GPS dłuższymi niż 30 s i z pauzą, może po wznowieniu pokazać za krótki czas; ślad jest cały. Takie szkice znikają same po 30 dniach, więc tego punktu nie naprawiamy. (3) Polityka prywatności nie wspomina o znaczniku zakończonej jazdy na urządzeniu (losowy numer i czas, bez śladu). Warunek: test na punkt 1, zdanie w polityce na punkt 3. | do zrobienia |
+| W19 | **Nowa strona główna na komputerze: LCP.** Przy pierwszej wizycie z intro LCP wzrosło z 2,7-2,8 s do 3,3-4,3 s (1900×815, pomiar Wydajności; Kontrola: 2,4-2,6 s do 4,5-5,1 s). Na telefonie spadło z 3,7-3,9 s do 3,3-3,5 s. Przeglądarka raz zgłasza napis, a raz dużą łąkę, dlatego wyniki się różnią: najpierw ustalić dlaczego i mierzyć wspólnym sposobem. Stronę zasłania wtedy intro, dlatego Lider przyjął U11 mimo przekroczenia. Przy okazji: blokowanie głównego wątku na telefonie wzrosło z 1,2-1,4 s do 1,5-1,7 s. Robić razem z częścią 2 zadania W2. Cel: LCP poniżej 2,5 s w 1900×815, 1440×900 i na telefonie. | do zrobienia |
 
 ### Wygląd i interfejs (rola: Interfejs)
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| U1 | **Gdy coś nie działa.** Produkcja jest teraz idealnym poligonem: przejść wszystkie ścieżki bez API i bazy, a potem dać każdej czytelny komunikat, możliwość ponowienia i brak wiecznego ładowania. | do zrobienia |
-| U2 | **Planer na komputer.** Doprowadzić panel boczny, formularz i pasek szczegółów do poziomu wersji mobilnej, na wspólnych kontrolkach. Ma zostać spokojny i minimalistyczny. Zacząć po W2, bo dotyka tych samych plików. | do zrobienia |
+| U1 | **Gdy coś nie działa.** Produkcja jest teraz idealnym poligonem: przejść wszystkie ścieżki bez API i bazy, a potem dać każdej czytelny komunikat, możliwość ponowienia i brak wiecznego ładowania. | gotowe 22.12.2026 |
+| U2 | **Planer na komputer.** Doprowadzić panel boczny, formularz i pasek szczegółów do poziomu wersji mobilnej, na wspólnych kontrolkach. Ma zostać spokojny i minimalistyczny. Właściciel (22.12.2026): wygląd jest dobry, można dodać niewiele odważniejszych akcentów. Zacząć po W2, bo dotyka tych samych plików. | gotowe w U12 |
 | U3 | **Drobiazgi widoczne na ekranach.** Strzałka „↗” wyświetla się na części telefonów jako niebieska emotikona; podwójny tytuł „Profil wysokości / Profil wysokościowy”; ucięte opisy osi wykresu; standardowa niebieska pinezka zamiast znacznika marki; różne nazwy tego samego („wznios”, „podjazdy”, „w górę”). | do zrobienia |
-| U4 | **Tablet i nietypowe okna.** 768–1024 px, telefon poziomo, niskie okna na komputerze. Nic nie nachodzi i nic się nie ucina. | do zrobienia |
-| U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. | do zrobienia |
-| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | do zrobienia |
-| U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | do zrobienia |
+| U4 | **Tablet i nietypowe okna.** 768–1024 px, telefon poziomo, niskie okna na komputerze. Nic nie nachodzi i nic się nie ucina. Także telefon 320 px: nazwa w pasku strony jest tam ucięta („CYCLE YOU…”, `Navbar.jsx`). | do zrobienia |
+| U5 | **Dostępność.** Pełna obsługa klawiaturą (także podpowiedzi adresów), widoczny fokus, kontrast tekstu co najmniej 4,5:1, działający tryb ograniczonego ruchu. Po U11 sprawdzić też fokus w przyklejonej stopce strony głównej: w sztucznym teście dało się go zasłonić. | do zrobienia |
+| U6 | **Udostępnianie i wyszukiwarki.** Obrazek i opis przy wklejaniu linku, adres kanoniczny, `sitemap.xml`, sensowne tytuły podstron. | gotowe 22.12.2026 |
+| U7 | **Strona główna.** Ostatni szlif hero i opowieści przewijaniem na telefonie i na oknie 1900×815, na zrzutach do akceptacji właściciela. | scalone 22.12.2026 (PR #26); sprawdzone przez Kontrolę po scaleniu, bez pilnych uwag; propozycje A i B wchodzą w U10 |
+| U8 | **Awarie, część 2 (`App.jsx`).** Czego nie dało się zrobić w U1: na komputerze trasa, pętla i szukanie adresu ładują się bez końca, gdy serwer milczy, a błąd trasy to mały tekst bez ponowienia; udostępniony link przy każdej awarii twierdzi, że mógł zostać wyłączony, i nie da się go otworzyć ponownie; zapis trasy bez limitu czasu, a brak internetu wygląda jak „Sesja wygasła”. Szczegóły w PR #21. Zrobić po W2, przed U2. Po trzeciej rundzie Kontroli (27.12.2026, c665a8a) została jedna blokada: po zamknięciu okna zapisu i zmianie wariantu da się zapisać tę samą trasę drugi raz, zanim skończy się pierwszy zapis, a spóźniony pierwszy cofa nowsze dane. Inne podejście: jeden zapis naraz, jak na `main`, a wynik starego zapisu nie pokazuje błędu w nowo otwartym oknie. Rozstrzygnąć też zapis, który serwer przyjmie już po naszym limicie czasu. Warunek: test tej sytuacji na telefonie i komputerze. | PR #28, do poprawy w następnym etapie |
+| U9 | **Awarie, część 3 (uwagi Kontroli z 22.12.2026).** (1) Konto usunięte, ale wylogowanie zawodzi: ekran twierdzi, że konta nie udało się usunąć (`ProfileModal.jsx`, `handleDeleteAccount`). (2) Zapisane trasy: „Odśwież listę” i od razu filtr „Ulubione”, a późna odpowiedź pokazuje wszystkie trasy. (3) Logowanie udane po ponad 20 s zostawia okno z „Serwer nie odpowiada”. (4) Po udanym ponowieniu usunięcia jazdy zostaje stary błąd (`LocalRideDrafts.jsx`). (5) „Serwer nie potwierdził zmiany” zostaje po odświeżeniu listy. (6) Spóźniony zapis profilu może nadpisać nowszy. (7) Brak kafelków mapy podczas jazdy to szare tło bez komunikatu. (8) Link właściciela `?ride=` przy awarii sieci radzi sprawdzić link, zamiast powiedzieć o braku połączenia. (9) Wolno wczytywana zapisana trasa otwiera się po zamknięciu listy, choć użytkownik planuje już co innego (`SavedRoutes.jsx`). Punkt 1 najpierw. Warunek: na punkty 1-5 i 7-9 test, który nie przechodzi przed poprawką; punkt 6 naprawić albo opisać, dlaczego nie da się bez zmiany bazy. Robi Interfejs po U8; punkt 7 po W16, bo dotyka jazdy. | do zrobienia |
+| U10 | **Strona główna, propozycje A i B z PR #26.** (A) Na komputerze widać całe słowo PRZEJAZD. (B) Na telefonie opis i przycisk „Zaplanuj trasę” są nad makietą, przycisk widać bez przewijania przy 360×740 i 390×844. Propozycja C (krajobraz na telefonie) odpada, bo U11 projektuje tę sekcję od nowa. Zgoda właściciela 22.12.2026, w osobnym PR. Robi Interfejs zaraz po U8. | zastąpione przez U11 (27.12.2026): nowa strona główna nie używa tych sekcji, PR #31 do zamknięcia |
+| U11 | **Nowa strona główna „Zjazd”.** Właściciel zaakceptował klikalną makietę (wersja 5) 27.12.2026: „podoba mi się tak, jak jest”. Wdrożyć ją wiernie, jako jedną historię sterowaną przewijaniem, z nową paletą. Warunki: LCP poniżej 2,5 s, CLS poniżej 0,1, tekst czytelny także przy 320 px, pełna treść przy ograniczonym ruchu, tytuł, opis i adres kanoniczny bez zmian. Robi Wydajność, bo to głównie praca nad szybkością; wygląd jest już ustalony. | gotowe 27.12.2026 (PR #37, #38). LCP na komputerze powyżej celu, dalej w W19 |
+| U12 | **Planer w stylu nowej strony.** Makieta (wersja 2) zaakceptowana 27.12.2026: nowe kolory, nagłówki z naklejkami, zapisane trasy jako pocztówki, znaczek zamiast gwiazdki przy ulubionych, krzaczki w rogach i kropki w tle. Działanie bez zmian. Robi Interfejs. | gotowe 27.12.2026 (PR #34, #35) |
+| U13 | **Okna w tym samym stylu.** Logowanie, rejestracja, hasło, konto (statystyki, profil, prywatność), powitanie, kod QR, eksport, dokumenty, zgoda na lokalizację, ekran ładowania i ekran błędu. Prośba właściciela z 27.12.2026. Działanie bez zmian. Robi Interfejs po U12. | gotowe 27.12.2026 (PR #36, #39, #40) |
+| U14 | **Konto w planerze na komputerze.** Po zalogowaniu w planerze jest tylko „Wyloguj”; żeby otworzyć konto i statystyki, trzeba wrócić na stronę główną. Dodać przycisk w tym samym miejscu i stylu co na telefonie. | czeka na decyzję właściciela |
+| U15 | **Niebieska mapa po jeździe.** Na telefonie po zakończeniu jazdy mapa przez ok. 1 s jest niebieska, zanim wczytają się kafelki. Błąd starszy niż nowy wygląd. | do zrobienia |
+| U16 | **Ikona aplikacji.** Ikona na ekranie telefonu jest nadal brązowa (`#2A1A12`), a ekran startowy już zielony. Przygotować ikonę w nowej palecie i pokazać właścicielowi przed zmianą. | czeka na decyzję właściciela |
 
 ### Jakość (rola: Kontrola)
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | PR #14 |
-| K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | do zrobienia |
-| K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | w toku |
+| K1 | **Testy głównych ścieżek** (Playwright, API na atrapach): strona główna → planer → pętla → szczegóły; trasa A → B; jazda ze sztucznym GPS; zapis bez logowania. Rozmiary: telefon i komputer. Uruchamiane w CI, całość poniżej 5 minut. Zrobić przed W2. | gotowe 22.12.2026 |
+| K2 | **Te same testy w WebKit**, czyli silniku Safari. Pierwsze sprawdzenie gruntu pod iPhone'a. | gotowe 22.12.2026 |
+| K3 | **Lista do testu w terenie** dla właściciela: 30 minut jazdy, co sprawdzić i co zanotować. | gotowe 22.12.2026 |
+| K4 | **Niestabilny test jazdy.** Test „koniec jazdy w trakcie przybliżania mapy nie zgłasza błędu” czasem nie przechodzi na obciążonym komputerze, w CI przechodzi. Ustalić, czy winny jest test, czy aplikacja. Warunek: 20 powtórzeń bez błędu przy obciążonym procesorze. | do zrobienia |
 
 ### Przygotowanie do iPhone'a (rola: iOS)
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | do zrobienia |
-| I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu i zapis lokalny. Poprawki dotyczą też strony otwartej na iPhonie. | do zrobienia |
+| I1 | **Rozpoznanie.** Dokument `docs/IOS.md`: co w kodzie działa tylko na Androidzie, czego wymaga Apple, jak budować bez Maca, ile to kosztuje, czego potrzeba od właściciela. | gotowe 22.12.2026 |
+| I2 | **Safari na iPhonie.** Kompas w jeździe nie zadziała: Safari nie ma `deviceorientationabsolute`, wymaga pytania o zgodę i podaje kierunek jako `webkitCompassHeading`. Sprawdzić też głos, wygaszanie ekranu, zapis lokalny i odświeżenie strony w trakcie jazdy (w testowym WebKit po odświeżeniu nie przychodzą nowe pozycje). Poprawki dotyczą też strony otwartej na iPhonie. Gotowy opis: `docs/IOS.md`, rozdział 4. Zrobić po scaleniu #20 i #24, bo dotyka `RideView.jsx` i `App.jsx`. Odbiór wymaga prawdziwego iPhone'a na ok. godzinę. | do zrobienia |
 
 ## Etap 2. Aplikacja na iPhone'a
 
 Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
 
+Rozpoznanie I1 (`docs/IOS.md`, rozdziały 7 i 9) proponuje zmiany: przed I3 przejście na Capacitor 9 osobnym PR-em, minimum iOS 16, Xcode 27 (Apple wymaga SDK iOS 27 od kwietnia 2027) i wewnętrzny TestFlight zaraz po I4. Tabela niżej pokazuje pierwotny plan do czasu decyzji.
+
 **Potrzebne od właściciela:** konto Apple Developer (płatne co roku), iPhone do testów albo ktoś z iPhone'em. Projekt powstaje na Windowsie, więc budowanie musi iść przez maszynę z macOS w chmurze, np. GitHub Actions.
 
 | Nr | Zadanie i warunek ukończenia | Status |
 | --- | --- | --- |
-| I3 | Projekt iOS w repo (`@capacitor/ios` 8, minimum iOS 15), ikony, ekran startowy, opisy uprawnień po polsku. | do zrobienia |
+| I3 | Projekt iOS w repo (`@capacitor/ios` 8, minimum iOS 15), ikony, ekran startowy, opisy uprawnień po polsku. Ekran startowy chowa na Androidzie własna wtyczka `StartScreen`; bez jej odpowiednika na iOS zostałby do limitu 10 s. | do zrobienia |
 | I4 | Budowanie w CI na macOS z Xcode 26, na początek bez podpisu, na symulator, ze zrzutami głównych ekranów. | do zrobienia |
 | I5 | Logowanie: Google przez systemową przeglądarkę i „Zaloguj się przez Apple” (sprawdzić aktualny wymóg App Store dla aplikacji z logowaniem Google). | do zrobienia |
 | I6 | Jazda na iPhonie: GPS, głos, kompas, ekran niewygaszany. Osobna decyzja właściciela: czy nawigacja ma działać przy zablokowanym ekranie. | do zrobienia |
@@ -95,10 +114,15 @@ Zaczyna się po zakończeniu etapu 1 i decyzji właściciela.
 | Pytanie | Rekomendacja | Decyzja |
 | --- | --- | --- |
 | Czy skrócić intro? (W4) | Tak, do ok. 1,2 s. To największy pojedynczy zysk przy pierwszej wizycie, a animacja zostaje. | |
+| Czy przed aplikacją na iPhone'a przejść na Capacitor 9? (przed I3, nie teraz) | Tak. Wsparcie wersji 8 kończy się 30.05.2027. Koszt: ponowny test Androida i koniec obsługi Androida 7. | |
 | Płatny plan Supabase? (0.5) | Tak, zanim pojawią się prawdziwi użytkownicy. Dziś strona potrafi przestać działać po tygodniu ciszy. | Na razie nie (22.12.2026). Wrócimy do tego, gdy będzie potrzeba. |
 | Nawigacja przy zablokowanym ekranie na iPhonie? (I6) | Zdecydować po teście w terenie. | |
+| Czy włączyć zgłaszanie awarii (Sentry) na produkcji? | Tak, po W14 i przed zaproszeniem użytkowników. Dziś o awariach u użytkowników nikt się nie dowie. Wymaga konta Sentry właściciela, `VITE_SENTRY_DSN` w Vercel i sprawdzenia, czy polityka prywatności o tym mówi. | |
+| Wejście do konta w planerze na komputerze? (U14) | Tak, mały przycisk jak na telefonie. | |
+| Nowa ikona aplikacji w nowych kolorach? (U16) | Tak, ale osobno i przed wydaniem w Google Play. | |
 
 ## Poczekalnia
 
 - Wydanie w Google Play (lista braków w `HANDOFF.md`, sekcja „Cele”).
 - GPS w tle na Androidzie, mapy offline, import GPX, połączenie ze Stravą.
+- Komunikat „Aplikacja się nie wczytała”: gdy błąd wystąpi wewnątrz pliku wczytywanego przez główny, pojawia się po 4 s zamiast od razu (uwaga Kontroli do PR #40).

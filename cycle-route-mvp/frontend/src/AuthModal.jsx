@@ -28,6 +28,9 @@ const COPY = {
   newPassword: { eyebrow: 'Hasło', title: 'Nowe hasło', description: 'Ustaw nowe hasło dla swojego konta (minimum 6 znaków).', submit: 'Zapisz hasło' },
 }
 
+const ACCOUNT_HEADER = { color: '#b4e1fb', sticker: 'kask' }
+const PASSWORD_HEADER = { color: '#f3cf98', sticker: 'mapa' }
+
 function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const {
     login,
@@ -122,7 +125,15 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const isSlow = useWaitedFor(isSubmitting, 5000)
 
   return (
-    <Sheet open={isOpen} onClose={handleClose} eyebrow={copy.eyebrow} title={copy.title} description={copy.description} size="sm">
+    <Sheet
+      open={isOpen}
+      onClose={handleClose}
+      eyebrow={copy.eyebrow}
+      title={copy.title}
+      description={copy.description}
+      size="sm"
+      header={accountTabs ? ACCOUNT_HEADER : PASSWORD_HEADER}
+    >
       <div className="space-y-4">
         {accountTabs && (
           <Segmented
@@ -138,11 +149,11 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
         {accountTabs && (
           <>
-            <Button tone="white" className="w-full" onClick={handleGoogle} disabled={busy}>
+            <Button tone="white" className="w-full border-[1.5px] border-ink/25 !shadow-none" onClick={handleGoogle} disabled={busy}>
               {isGoogle ? <Spinner /> : <GoogleMark />}
               Kontynuuj z Google
             </Button>
-            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#8C6B52]">
+            <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-muted">
               <span className="h-px flex-1 bg-ink/10" />
               albo e-mailem
               <span className="h-px flex-1 bg-ink/10" />
@@ -182,7 +193,7 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
             <button
               type="button"
               onClick={() => switchMode('forgot')}
-              className="text-sm font-semibold text-rust underline-offset-4 hover:underline"
+              className="press !-mb-1 !mt-1 min-h-11 text-[15px] font-semibold text-rust underline underline-offset-4"
             >
               Nie pamiętam hasła
             </button>
@@ -203,7 +214,6 @@ function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
             </Button>
           )}
         </form>
-
       </div>
     </Sheet>
   )

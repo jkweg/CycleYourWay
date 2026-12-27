@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { IconStar, IconStarFilled } from '@tabler/icons-react'
 import { ROUTE_NAME_MAX, TAG_MAX, TAGS_MAX, normalizeTags } from './lib/dataLimits'
 import Sheet from './components/ui/Sheet'
 import { Button, Field, Notice, Spinner } from './components/ui/controls'
+import { Stamp } from './components/ui/ornaments'
 import { SLOW_MESSAGE } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
 import { WRITE_TIMEOUT_MS } from './lib/withTimeout'
+
+const HEADER = { color: '#f3cf98', sticker: 'mapa' }
 
 function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, onClose, onSave }) {
   const [name, setName] = useState(defaultName)
@@ -45,6 +47,7 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
           ? 'Nadpisz wczytaną trasę albo zapisz ją jako nową.'
           : 'Nadaj nazwę, żeby łatwo ją potem odnaleźć.'
       }
+      header={HEADER}
       size="sm"
       footer={
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
@@ -94,15 +97,11 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
           type="button"
           aria-pressed={isFavorite}
           onClick={() => setIsFavorite((value) => !value)}
-          className={`press flex h-12 w-full items-center gap-3 rounded-2xl border px-4 text-left text-[15px] font-semibold transition-colors duration-200 ${
-            isFavorite ? 'border-burnt-orange/50 bg-[#FFE9D8] text-ink' : 'border-[#EFE0BC] bg-white text-ink'
+          className={`press flex h-[68px] w-full items-center gap-3 rounded-2xl border px-4 text-left text-[15px] font-semibold transition-colors duration-200 ${
+            isFavorite ? 'border-sage bg-cream text-ink' : 'border-[#e6dfb4] bg-cream text-ink'
           }`}
         >
-          {isFavorite ? (
-            <IconStarFilled size={20} className="text-burnt-orange" />
-          ) : (
-            <IconStar size={20} stroke={2} className="text-[#C9B58C]" />
-          )}
+          <Stamp on={isFavorite} />
           {isFavorite ? 'W ulubionych' : 'Dodaj do ulubionych'}
         </button>
       </form>

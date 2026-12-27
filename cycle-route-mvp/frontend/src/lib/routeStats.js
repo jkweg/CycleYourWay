@@ -22,14 +22,7 @@ export const SURFACE_LABELS = {
   18: 'Płyty trawnikowe',
 }
 
-export const SURFACE_COLORS = [
-  'bg-orange-500',
-  'bg-lime-500',
-  'bg-amber-600',
-  'bg-stone-500',
-  'bg-orange-700',
-  'bg-yellow-700',
-]
+export const SURFACE_COLORS = ['bg-sage', 'bg-ochre', 'bg-sky2', 'bg-leaf', 'bg-[#bc6c25]', 'bg-rose2']
 
 /** ORS steepness codes → Polish labels (inclines only for “stromizny”). */
 export const STEEPNESS_LABELS = {

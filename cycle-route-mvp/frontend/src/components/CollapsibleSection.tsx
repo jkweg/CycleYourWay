@@ -34,30 +34,30 @@ function CollapsibleSection({
   }
 
   return (
-    <div className={`overflow-hidden rounded-xl border border-[#C4A574]/55 ${className}`}>
+    <div className={`overflow-hidden rounded-2xl border border-sand bg-cream/70 ${className}`}>
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className={`flex w-full items-center gap-2 px-3 py-2.5 text-left transition hover:bg-[#FFF4D6]/55 ${
-          open ? 'rounded-none' : 'rounded-xl'
+        className={`flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left transition hover:bg-cream ${
+          open ? 'rounded-none' : 'rounded-2xl'
         }`}
       >
         <IconChevronDown
-          className={`h-4 w-4 shrink-0 text-[#E05518] transition-transform duration-200 ${
+          className={`h-4 w-4 shrink-0 text-[#9b4d16] transition-transform duration-200 ${
             open ? 'rotate-0' : '-rotate-90'
           }`}
           stroke={2.25}
           aria-hidden
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-[#4a3226]">{title}</span>
+          <span className="block text-sm font-semibold text-[#283618]">{title}</span>
           {!open && summary ? (
             <span className="mt-0.5 block truncate text-xs text-stone-500">{summary}</span>
           ) : null}
         </span>
       </button>
-      {open ? <div className="space-y-3 border-t border-[#C4A574]/40 px-3 py-3">{children}</div> : null}
+      {open ? <div className="space-y-3 border-t border-[#d5c98f]/40 px-3 py-3">{children}</div> : null}
     </div>
   )
 }

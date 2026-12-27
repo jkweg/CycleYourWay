@@ -1,6 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { isChunkLoadError, reloadForNewVersion } from '../lib/chunkReload'
 import { captureException } from '../lib/monitoring'
+import { Button } from './ui/controls'
+import { HeaderArt } from './ui/ornaments'
 
 type ErrorBoundaryProps = {
   children: ReactNode
@@ -47,18 +49,19 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     return (
       <div
         role="alert"
-        className="fixed inset-0 z-[5000] flex items-center justify-center bg-vanilla p-6 text-center"
+        className="fixed inset-0 z-[5000] flex overflow-y-auto bg-vanilla-deep p-4"
       >
-        <div className="max-w-sm space-y-3">
-          <h1 className="text-xl font-semibold text-[#FC6C26]">{title}</h1>
-          <p className="text-sm text-stone-600">{description}</p>
-          <button
-            type="button"
-            onClick={this.handleAction}
-            className="soft-button rounded-xl border border-[#E08A50] bg-white px-4 py-2 text-sm font-semibold text-[#E05518]"
-          >
-            {actionLabel}
-          </button>
+        <div className="m-auto w-full max-w-[420px] overflow-hidden rounded-[28px] bg-vanilla shadow-[0_30px_80px_rgba(40,54,24,0.25)]">
+          <div className="relative h-32 bg-[#f3cf98]">
+            <HeaderArt sticker="mapa" stickerClassName="inset-x-0 bottom-3 mx-auto h-[84px] w-[84px] rotate-6" />
+          </div>
+          <div className="px-6 pb-6 pt-3 text-center">
+            <h1 className="font-display text-[27px] leading-[1.3] text-wine">{title}</h1>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink">{description}</p>
+            <Button className="mt-5 w-full" onClick={this.handleAction}>
+              {actionLabel}
+            </Button>
+          </div>
         </div>
       </div>
     )

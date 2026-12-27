@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconAdjustmentsHorizontal,
   IconArrowLeft,
@@ -13,10 +13,9 @@ import {
   IconMap,
   IconPlayerPlayFilled,
   IconPlus,
-  IconRepeat,
-  IconRoute,
   IconSearch,
   IconTrash,
+  IconTrendingUp,
   IconUser,
   IconX,
 } from '@tabler/icons-react'
@@ -27,6 +26,8 @@ import SavedRoutes from '../SavedRoutes'
 import { CLIMB_PREFERENCES, RIDE_STYLES } from '../lib/routePreferences'
 import { getElevationGainMeters } from '../lib/routeStats'
 import { Notice } from '../components/ui/controls'
+import { Bush, GoCircle } from '../components/ui/ornaments'
+import { RIDE_STYLE_COLORS, STICKERS } from '../lib/ornaments'
 import { useWaitedFor } from '../lib/useWaitedFor'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
@@ -59,8 +60,8 @@ function RoundButton({ label, onClick, children, dark = false, disabled = false 
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-[0_8px_22px_rgba(42,26,18,0.16)] transition active:scale-95 disabled:opacity-60 ${
-        dark ? 'bg-ink text-burnt-orange' : 'bg-white text-ink'
+      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-[0_8px_22px_rgba(40,54,24,0.16)] transition active:scale-95 disabled:opacity-60 ${
+        dark ? 'bg-ink text-leaf' : 'bg-cream text-ink'
       }`}
     >
       {children}
@@ -68,14 +69,15 @@ function RoundButton({ label, onClick, children, dark = false, disabled = false 
   )
 }
 
-function Chip({ active, onClick, children, tone = 'ink' }) {
-  const on = tone === 'sage' ? 'bg-sage-soft text-[#1F5A43]' : 'bg-ink text-white'
+function Chip({ active, onClick, children, color = '#dbe8ae' }) {
+  const on = 'border-2 border-ink text-ink'
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold transition ${
+      style={active ? { background: color } : undefined}
+      className={`tap h-9 shrink-0 rounded-full px-3 text-[14px] font-semibold transition ${
         active ? on : 'border-[1.5px] border-sand bg-transparent text-ink'
       }`}
     >
@@ -97,8 +99,8 @@ function ModeTabs({ routeMode, onChange }) {
           role="tab"
           aria-selected={routeMode === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`h-9 rounded-full text-sm font-semibold transition ${
-            routeMode === tab.id ? 'bg-ink font-bold text-white' : 'text-ink-muted'
+          className={`tap h-9 rounded-full text-sm font-semibold transition ${
+            routeMode === tab.id ? 'bg-ink font-bold text-vanilla' : 'text-ink-muted'
           }`}
         >
           {tab.label}
@@ -110,25 +112,24 @@ function ModeTabs({ routeMode, onChange }) {
 
 function Preferences({ p }) {
   return (
-    <div className="space-y-2">
-      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+    <div className="-my-1">
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1">
         {RIDE_STYLES.map((style) => (
-          <Chip key={style.id} active={p.rideStyle === style.id} onClick={() => p.setRideStyle(style.id)}>
+          <Chip key={style.id} color={RIDE_STYLE_COLORS[style.id]} active={p.rideStyle === style.id} onClick={() => p.setRideStyle(style.id)}>
             {style.label}
           </Chip>
         ))}
       </div>
-      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
-        <Chip tone="sage" active={p.avoidMainRoads} onClick={() => p.setAvoidMainRoads(!p.avoidMainRoads)}>
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1">
+        <Chip active={p.avoidMainRoads} onClick={() => p.setAvoidMainRoads(!p.avoidMainRoads)}>
           Bez głównych dróg
         </Chip>
-        <Chip tone="sage" active={p.preferAsphalt} onClick={() => p.setPreferAsphalt(!p.preferAsphalt)}>
+        <Chip active={p.preferAsphalt} onClick={() => p.setPreferAsphalt(!p.preferAsphalt)}>
           Asfalt
         </Chip>
         {CLIMB_PREFERENCES.map((climb) => (
           <Chip
             key={climb.id}
-            tone="sage"
             active={p.climbPreference === climb.id}
             onClick={() => p.setClimbPreference(climb.id)}
           >
@@ -149,15 +150,16 @@ function preferencesSummary(p) {
   return parts.filter(Boolean).join(' · ')
 }
 
-function PrimaryAction({ onClick, disabled, children }) {
+function PrimaryAction({ onClick, disabled, busy = false, children }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ink text-base font-bold text-white shadow-[0_12px_26px_rgba(42,26,18,0.24)] transition active:scale-[0.99] disabled:bg-sand disabled:shadow-none"
+      className="cyw-main"
     >
       {children}
+      <GoCircle busy={busy} />
     </button>
   )
 }
@@ -167,12 +169,12 @@ function SheetMessages({ p }) {
   return (
     <div className="space-y-2">
       {p.error && (
-        <p role="alert" className="rounded-2xl border border-[#E9A08A] bg-[#FDE7DF] px-4 py-3 text-sm font-medium text-[#6E1C12]">
+        <p role="alert" className="rounded-2xl border border-[#eba391] bg-[#fbe0d8] px-4 py-3 text-sm font-medium text-[#731414]">
           {p.error}
         </p>
       )}
       {p.saveSuccessMessage && (
-        <p role="status" className="rounded-2xl border border-[#9CC9AE] bg-sage-soft px-4 py-3 text-sm font-medium text-[#1F4D3B]">
+        <p role="status" className="rounded-2xl border border-[#b5cf6b] bg-sage-soft px-4 py-3 text-sm font-medium text-[#3f4a1f]">
           {p.saveSuccessMessage}
         </p>
       )}
@@ -202,9 +204,8 @@ function PlanSubmit({ p }) {
       ) : (
         isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>
       )}
-      <PrimaryAction onClick={handleSubmit} disabled={isBusy}>
+      <PrimaryAction onClick={handleSubmit} disabled={isBusy} busy={isBusy}>
         {isBusy ? 'Wyznaczanie…' : isStuck ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
-        {!isBusy && <IconArrowRight size={20} stroke={2.4} className="text-burnt-orange" />}
       </PrimaryAction>
     </div>
   )
@@ -213,15 +214,15 @@ function PlanSubmit({ p }) {
 function PlanAtoB({ p }) {
   return (
     <>
-      <div className="grid grid-cols-[18px_1fr] gap-x-2.5 rounded-[18px] border border-[#EFE0BC] bg-white px-3 py-1.5">
+      <div className="grid grid-cols-[18px_1fr] gap-x-2.5 rounded-[18px] border border-[#e6dfb4] bg-cream px-3 py-1.5">
         <div className="flex flex-col items-center pt-5" aria-hidden="true">
-          <span className="h-3 w-3 rounded-full border-[3px] border-burnt-orange bg-white" />
-          <span className="my-1 w-0.5 flex-1 bg-[repeating-linear-gradient(#D9C79C_0_4px,transparent_4px_8px)]" />
-          <span className="mb-6 h-3 w-3 rounded-full bg-ink" />
+          <span className="h-3 w-3 rounded-full border-[3px] border-sage bg-cream" />
+          <span className="my-1 w-0.5 flex-1 bg-[repeating-linear-gradient(#dccf9f_0_4px,transparent_4px_8px)]" />
+          <span className="mb-6 h-3 w-3 rounded-full bg-wine" />
         </div>
         <div className="min-w-0 space-y-2 py-1">
           <div>
-            <label htmlFor="m-start" className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B4E3D]">
+            <label htmlFor="m-start" className="text-[13px] font-bold text-ink">
               Start
             </label>
             <div className="mt-1 flex gap-2">
@@ -241,14 +242,14 @@ function PlanAtoB({ p }) {
           {p.viaStops.map((stop, index) => (
             <div key={stop.id}>
               <div className="flex items-center justify-between">
-                <label htmlFor={`m-via-${stop.id}`} className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B4E3D]">
+                <label htmlFor={`m-via-${stop.id}`} className="text-[13px] font-bold text-ink">
                   Przystanek {index + 1}
                 </label>
                 <button
                   type="button"
                   aria-label={`Usuń przystanek ${index + 1}`}
                   onClick={() => p.handleRemoveViaStop(stop.id)}
-                  className="grid h-8 w-8 place-items-center rounded-full text-rust"
+                  className="tap grid h-8 w-8 place-items-center rounded-full text-rust"
                 >
                   <IconX size={16} />
                 </button>
@@ -264,7 +265,7 @@ function PlanAtoB({ p }) {
             </div>
           ))}
           <div>
-            <label htmlFor="m-end" className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B4E3D]">
+            <label htmlFor="m-end" className="text-[13px] font-bold text-ink">
               Cel
             </label>
             <div className="mt-1">
@@ -285,14 +286,14 @@ function PlanAtoB({ p }) {
           type="button"
           onClick={p.handleAddViaStop}
           disabled={p.viaStops.length >= 5}
-          className="flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-sand px-3 text-[13px] font-semibold text-ink-muted disabled:opacity-40"
+          className="tap flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-sand px-3 text-[13px] font-semibold text-ink-muted disabled:opacity-40"
         >
           <IconPlus size={16} stroke={2.4} /> Przystanek
         </button>
         <button
           type="button"
           onClick={p.handleReverseRoute}
-          className="flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-sand px-3 text-[13px] font-semibold text-ink-muted"
+          className="tap flex h-8 items-center gap-1.5 rounded-full border-[1.5px] border-sand px-3 text-[13px] font-semibold text-ink-muted"
         >
           <IconArrowsExchange size={16} /> Zamień
         </button>
@@ -300,13 +301,13 @@ function PlanAtoB({ p }) {
           <button
             type="button"
             onClick={p.clearCurrentPlan}
-            className="ml-auto h-8 rounded-full px-2 text-[13px] font-semibold text-rust"
+            className="tap ml-auto h-8 rounded-full px-2 text-[13px] font-semibold text-rust"
           >
             Wyczyść
           </button>
         )}
       </div>
-      <p className="text-[11px] text-[#6B4E3D]">Możesz też dotknąć mapy, żeby ustawić punkt.</p>
+      <p className="text-[13px] text-[#4d5a2b]">Możesz też dotknąć mapy, żeby ustawić punkt.</p>
     </>
   )
 }
@@ -316,8 +317,8 @@ function PlanLoop({ p }) {
   const estimate = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min` : `${minutes} min`
   return (
     <>
-      <div className="rounded-[16px] border border-[#EFE0BC] bg-white px-3 py-2">
-        <label htmlFor="m-loop-start" className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B4E3D]">
+      <div className="rounded-[16px] border border-[#e6dfb4] bg-cream px-3 py-2">
+        <label htmlFor="m-loop-start" className="text-[13px] font-bold text-ink">
           Start i meta
         </label>
         <div className="mt-1 flex gap-2">
@@ -335,11 +336,11 @@ function PlanLoop({ p }) {
         </div>
       </div>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B4E3D]">Długość</p>
-        <p className="whitespace-nowrap font-serif text-[30px] font-semibold leading-none text-ink">
+        <p className="text-[13px] font-bold text-ink">Długość</p>
+        <p className="whitespace-nowrap font-display text-[40px] leading-none text-wine">
           {p.loopDistanceKm}
-          <span className="text-sm font-medium"> km</span>
-          <span className="ml-2 font-sans text-[13px] font-normal text-ink-muted">ok. {estimate}</span>
+          <span className="font-sans text-base font-bold normal-case text-ink"> km</span>
+          <span className="ml-2 font-sans text-[13px] font-normal normal-case text-ink-muted">ok. {estimate}</span>
         </p>
       </div>
       <input
@@ -350,6 +351,7 @@ function PlanLoop({ p }) {
         value={p.loopDistanceKm}
         onChange={(event) => p.setLoopDistanceKm(Number(event.target.value))}
         aria-label="Długość pętli w kilometrach"
+        style={{ '--f': `${((p.loopDistanceKm - 5) / 195) * 100}%` }}
         className="loop-distance-range w-full"
       />
       <div role="radiogroup" aria-label="Szybki wybór długości" className="grid grid-cols-4 gap-1.5">
@@ -360,8 +362,8 @@ function PlanLoop({ p }) {
             role="radio"
             aria-checked={p.loopDistanceKm === km}
             onClick={() => p.setLoopDistanceKm(km)}
-            className={`h-8 rounded-full text-[13px] font-bold ${
-              p.loopDistanceKm === km ? 'bg-ink text-white' : 'border-[1.5px] border-sand text-ink'
+            className={`tap h-9 rounded-full text-[14px] font-bold ${
+              p.loopDistanceKm === km ? 'bg-ink text-vanilla' : 'border-[1.5px] border-sand text-ink'
             }`}
           >
             {km} km
@@ -377,30 +379,33 @@ function ResultCard({ p, onExpand, handle, label }) {
   return (
     <section
       aria-label="Podsumowanie trasy"
-      className="pointer-events-auto mx-2.5 mb-3 space-y-3 rounded-[24px] bg-vanilla px-4 pb-4 shadow-[0_18px_44px_rgba(42,26,18,0.22)]"
+      className="pointer-events-auto mx-2.5 mb-3 space-y-3 rounded-[24px] bg-vanilla px-4 pb-4 shadow-[0_18px_44px_rgba(40,54,24,0.22)]"
     >
       <SheetHandle handle={handle} label={label} />
       <SheetMessages p={p} />
       <div className="flex items-end justify-between gap-3">
-        <p className="whitespace-nowrap font-serif text-[34px] font-semibold leading-none text-ink">
+        <p className="whitespace-nowrap font-display text-[42px] leading-none text-wine">
           {formatKm(p.routeStats.distanceKm)}
-          <span className="text-[15px] font-medium"> km</span>
+          <span className="font-sans text-base font-bold normal-case text-ink"> km</span>
         </p>
         <div className="flex gap-3.5 pb-0.5 text-right">
           <p className="whitespace-nowrap">
             <strong className="block text-[15px] leading-tight">{formatDuration(p.routeStats)}</strong>
-            <span className="text-[11px] text-[#6B4E3D]">czas</span>
+            <span className="text-[12px] text-[#4d5a2b]">czas</span>
           </p>
           {gain != null && (
             <p className="whitespace-nowrap">
-              <strong className="block text-[15px] leading-tight">↗ {Math.round(gain)} m</strong>
-              <span className="text-[11px] text-[#6B4E3D]">podjazdy</span>
+              <strong className="block text-[15px] leading-tight">
+                <IconTrendingUp size={15} stroke={2.4} className="mr-1 inline align-[-2px]" aria-hidden="true" />
+                {Math.round(gain)} m
+              </strong>
+              <span className="text-[12px] text-[#4d5a2b]">podjazdy</span>
             </p>
           )}
         </div>
       </div>
       {p.routeAlternatives.length > 1 && (
-        <div role="radiogroup" aria-label="Warianty trasy" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        <div role="radiogroup" aria-label="Warianty trasy" className="no-scrollbar -mx-1 !-mb-1.5 !mt-1.5 flex gap-2 overflow-x-auto px-1 py-1.5">
           {p.routeAlternatives.map((alt) => (
             <button
               key={alt.index}
@@ -408,8 +413,8 @@ function ResultCard({ p, onExpand, handle, label }) {
               role="radio"
               aria-checked={p.selectedRouteIndex === alt.index}
               onClick={() => p.setSelectedRouteIndex(alt.index)}
-              className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
-                p.selectedRouteIndex === alt.index ? 'bg-ink text-white' : 'border-[1.5px] border-sand text-ink'
+              className={`tap h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
+                p.selectedRouteIndex === alt.index ? 'bg-ink text-vanilla' : 'border-[1.5px] border-sand text-ink'
               }`}
             >
               {formatKm(alt.distanceKm)} km · {alt.durationLabel}
@@ -422,7 +427,7 @@ function ResultCard({ p, onExpand, handle, label }) {
           type="button"
           onClick={p.handleStartRide}
           disabled={p.isPreparingRide}
-          className="flex h-12 items-center justify-center gap-2 rounded-full bg-burnt-orange text-base font-bold text-ink shadow-[0_10px_22px_rgba(224,85,24,0.26)] disabled:opacity-60"
+          className="flex h-12 items-center justify-center gap-2 rounded-full bg-burnt-orange text-base font-bold text-ink disabled:opacity-60"
         >
           <IconPlayerPlayFilled size={18} />
           {p.isPreparingRide ? 'Przygotowuję…' : 'Jedź'}
@@ -432,11 +437,11 @@ function ResultCard({ p, onExpand, handle, label }) {
           aria-label="Zapisz trasę"
           onClick={p.handleSaveRouteClick}
           disabled={p.isSavingRoute}
-          className="grid h-12 place-items-center rounded-full bg-white text-ink disabled:opacity-60"
+          className="grid h-12 place-items-center rounded-full border-[1.5px] border-ink/20 bg-cream text-ink disabled:opacity-60"
         >
           <IconBookmark size={22} />
         </button>
-        <button type="button" aria-label="Szczegóły trasy" onClick={onExpand} className="grid h-12 place-items-center rounded-full bg-white text-ink">
+        <button type="button" aria-label="Szczegóły trasy" onClick={onExpand} className="grid h-12 place-items-center rounded-full border-[1.5px] border-ink/20 bg-cream text-ink">
           <IconChevronUp size={22} stroke={2.2} />
         </button>
       </div>
@@ -447,17 +452,17 @@ function ResultCard({ p, onExpand, handle, label }) {
 function DetailsSheet({ p, onCollapse, handle, label }) {
   const gain = getElevationGainMeters(p.selectedFeature)
   const surfaces = (p.selectedRouteSurfaces?.known || []).slice(0, 4)
-  const surfaceColors = ['#2A1A12', '#FC6C26', '#8FC6A8', '#D9C79C']
+  const surfaceColors = ['#606c38', '#dda15e', '#7ecefd', '#b5cf6b']
   const title = p.loadedSavedRouteName || (p.routeMode === 'Loop' ? 'Pętla' : 'Trasa z A do B')
   return (
     <section
       aria-label="Szczegóły trasy"
-      className="pointer-events-auto flex max-h-[72dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-14px_40px_rgba(42,26,18,0.16)]"
+      className="pointer-events-auto flex max-h-[72dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-14px_40px_rgba(40,54,24,0.16)]"
     >
       <div className="shrink-0 space-y-2 px-[18px]">
         <SheetHandle handle={handle} label={label} />
         <div className="flex items-center justify-between gap-3">
-          <h2 className="truncate font-serif text-[22px] font-medium text-ink">{title}</h2>
+          <h2 className="truncate font-display text-[25px] leading-[1.25] text-ink">{title}</h2>
           <RoundButton label="Zwiń" onClick={onCollapse}>
             <IconChevronDown size={20} stroke={2.4} />
           </RoundButton>
@@ -470,13 +475,13 @@ function DetailsSheet({ p, onCollapse, handle, label }) {
             ['Czas', formatDuration(p.routeStats)],
             ['W górę', gain != null ? `${Math.round(gain)} m` : '—'],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl bg-white p-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6B4E3D]">{label}</p>
-              <p className="text-base font-bold text-ink">{value}</p>
+            <div key={label} className="rounded-2xl bg-cream p-2.5">
+              <p className="text-[13px] font-semibold text-[#4d5a2b]">{label}</p>
+              <p className="font-display text-[21px] normal-case leading-[1.25] text-wine">{value}</p>
             </div>
           ))}
         </div>
-        <div className="rounded-[20px] bg-white px-3.5 py-3">
+        <div className="rounded-[20px] bg-cream px-3.5 py-3">
           <p className="mb-1 text-[13px] font-bold text-ink">Profil wysokości</p>
           <div className="h-36">
             <Suspense fallback={<ChunkFallback label="Ładowanie wykresu…" className="h-full" />}>
@@ -485,7 +490,7 @@ function DetailsSheet({ p, onCollapse, handle, label }) {
           </div>
         </div>
         {surfaces.length > 0 && (
-          <div className="space-y-2 rounded-[20px] bg-white px-3.5 py-3">
+          <div className="space-y-2 rounded-[20px] bg-cream px-3.5 py-3">
             <p className="text-[13px] font-bold text-ink">Nawierzchnia</p>
             <div
               role="img"
@@ -517,7 +522,7 @@ function DetailsSheet({ p, onCollapse, handle, label }) {
               key={label}
               type="button"
               onClick={onClick}
-              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-white text-[11px] font-semibold text-ink"
+              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-cream text-[11px] font-semibold text-ink"
             >
               <Icon size={20} className="text-burnt-orange-dark" />
               {label}
@@ -555,13 +560,13 @@ function BottomNav({ active, onMap, onSaved, onProfile }) {
             type="button"
             aria-current="page"
             onClick={onClick}
-            className="flex h-[42px] items-center justify-center gap-1.5 rounded-full bg-vanilla text-[13px] font-bold text-ink"
+            className="tap flex h-[42px] items-center justify-center gap-1.5 rounded-full bg-vanilla text-[13px] font-bold text-ink"
           >
             <Icon size={18} stroke={2.2} className="text-burnt-orange-dark" />
             {label}
           </button>
         ) : (
-          <button key={id} type="button" aria-label={label} onClick={onClick} className="grid h-[42px] place-items-center text-vanilla-deep">
+          <button key={id} type="button" aria-label={label} onClick={onClick} className="tap grid h-[42px] place-items-center text-vanilla-deep">
             <Icon size={20} />
           </button>
         ),
@@ -616,7 +621,7 @@ function SheetHandle({ handle, label }) {
       aria-expanded={!handle.collapsed}
       aria-label={handle.collapsed ? `Pokaż panel: ${label}` : 'Zwiń panel'}
       {...handle.props}
-      className={`flex w-full touch-none select-none flex-col items-center justify-start gap-1.5 pt-2 ${handle.collapsed ? 'h-12' : 'h-6'}`}
+      className={`relative flex w-full touch-none select-none flex-col items-center justify-start gap-1.5 pt-2 after:absolute after:inset-x-0 after:bottom-0 after:h-11 after:content-[''] ${handle.collapsed ? 'h-12' : 'h-6'}`}
     >
       <span className="h-1 w-10 shrink-0 rounded-full bg-sand" />
       {handle.collapsed && <span className="text-[13px] font-semibold text-ink">{label}</span>}
@@ -639,6 +644,9 @@ function MobilePlanner({ p, sheet, setSheet }) {
   const openProfile = () => (p.isAuthenticated ? p.openProfile() : p.openAuth())
   const initials = (p.userEmail || '').slice(0, 2).toUpperCase()
   const [prefsOpen, setPrefsOpen] = useState(false)
+  // The bushes load only after the map, so they never slow it down.
+  const [mapReady, setMapReady] = useState(false)
+  const handleMapReady = useCallback(() => setMapReady(true), [])
   // Collapsing belongs to one sheet: moving to another sheet shows it expanded.
   const [collapsedSheet, setCollapsedSheet] = useState(null)
   const handle = useSheetDrag({
@@ -671,9 +679,9 @@ function MobilePlanner({ p, sheet, setSheet }) {
     : `translateY(${handle.offset}px)`
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#EFE3C4] font-sans text-ink">
+    <div className="fixed inset-0 overflow-hidden bg-[#eef0cf] font-sans text-ink">
       <div className="absolute inset-0">
-        <Suspense fallback={<ChunkFallback label="Ładowanie mapy…" className="h-full bg-[#EFE3C4]" />}>
+        <Suspense fallback={<ChunkFallback label="Ładowanie mapy…" className="h-full bg-[#eef0cf]" />}>
           <PlannerMap
             fullscreen
             fitPadding={mapPadding}
@@ -692,6 +700,7 @@ function MobilePlanner({ p, sheet, setSheet }) {
             onEndDrag={p.handleEndDrag}
             onViaDrag={p.handleViaDrag}
             allowPointSelection={!p.routeGeoJson}
+            onReady={handleMapReady}
           />
         </Suspense>
       </div>
@@ -708,7 +717,7 @@ function MobilePlanner({ p, sheet, setSheet }) {
                   type="button"
                   aria-label="Strona główna"
                   onClick={p.onGoHome}
-                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white shadow-[0_8px_22px_rgba(42,26,18,0.14)]"
+                  className="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-cream shadow-[0_8px_22px_rgba(40,54,24,0.14)]"
                 >
                   <BrandMark size={24} />
                 </button>
@@ -717,14 +726,14 @@ function MobilePlanner({ p, sheet, setSheet }) {
                 type="button"
                 aria-label={p.isAuthenticated ? 'Profil' : 'Zaloguj się'}
                 onClick={openProfile}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white shadow-[0_8px_22px_rgba(42,26,18,0.18)]"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-vanilla shadow-[0_8px_22px_rgba(40,54,24,0.18)]"
               >
                 {p.isAuthenticated && initials ? initials : <IconUser size={20} />}
               </button>
               <button
                 type="button"
                 onClick={() => openPlan('AtoB')}
-                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-3.5 text-left text-[15px] text-[#6B4E3D] shadow-[0_8px_22px_rgba(42,26,18,0.14)]"
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-cream px-3.5 text-left text-[15px] text-[#4d5a2b] shadow-[0_8px_22px_rgba(40,54,24,0.14)]"
               >
                 <IconSearch size={18} className="shrink-0 text-ink" />
                 <span className="truncate">Dokąd dziś jedziesz?</span>
@@ -739,8 +748,8 @@ function MobilePlanner({ p, sheet, setSheet }) {
                 <IconArrowLeft size={20} stroke={2.2} />
               </RoundButton>
               {hasRoute && (sheet === 'result' || sheet === 'details') && (
-                <span className="flex h-9 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-semibold shadow-[0_8px_22px_rgba(42,26,18,0.14)]">
-                  <span className="h-2 w-2 rounded-full bg-burnt-orange" />
+                <span className="flex h-9 items-center gap-2 rounded-full bg-cream px-3.5 text-sm font-semibold shadow-[0_8px_22px_rgba(40,54,24,0.14)]">
+                  <span className="h-2 w-2 rounded-full bg-poppy" />
                   {p.routeMode === 'Loop' ? 'Pętla' : 'A → B'} ·{' '}
                   {RIDE_STYLES.find((s) => s.id === p.rideStyle)?.label || 'Trasa'}
                 </span>
@@ -765,8 +774,10 @@ function MobilePlanner({ p, sheet, setSheet }) {
         {sheet === 'home' && (
           <section
             aria-label="Nowa trasa"
-            className={`pointer-events-auto space-y-2.5 rounded-t-[24px] bg-vanilla px-3.5 shadow-[0_-10px_30px_rgba(42,26,18,0.14)] ${bottomPad}`}
+            className={`pointer-events-auto relative space-y-2.5 rounded-t-[24px] bg-vanilla px-3.5 shadow-[0_-10px_30px_rgba(40,54,24,0.14)] ${bottomPad}`}
           >
+            {mapReady && <Bush kind="trawa" delay={380} className="bottom-[calc(100%-16px)] left-[-22px] z-[-1] !mt-0 w-[104px]" />}
+            {mapReady && <Bush kind="jagody" delay={260} className="bottom-[calc(100%-20px)] right-[-34px] z-[-1] !mt-0 w-[132px]" />}
             <SheetHandle handle={handle} label={sheetLabel} />
             <h1 className="sr-only">Gdzie jedziemy?</h1>
             <SheetMessages p={p} />
@@ -774,27 +785,23 @@ function MobilePlanner({ p, sheet, setSheet }) {
               <button
                 type="button"
                 onClick={() => openPlan('AtoB')}
-                className="flex h-14 items-center gap-2.5 rounded-[18px] border border-[#EFE0BC] bg-white px-3 text-left"
+                className="press flex h-[72px] items-center gap-2 rounded-[20px] bg-[#b4e1fb] pl-2 pr-3 text-left"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-vanilla">
-                  <IconRoute size={20} className="text-burnt-orange-dark" />
-                </span>
+                <img src={STICKERS.mapa} alt="" className="h-[54px] w-[54px] shrink-0 -rotate-6 object-contain" />
                 <span className="min-w-0 leading-tight">
-                  <strong className="block text-[15px]">Z A do B</strong>
-                  <span className="text-xs text-[#6B4E3D]">do celu</span>
+                  <strong className="block text-[17px]">Z A do B</strong>
+                  <span className="text-[13px] text-ink">do celu</span>
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => openPlan('Loop')}
-                className="flex h-14 items-center gap-2.5 rounded-[18px] bg-ink px-3 text-left text-white"
+                className="press flex h-[72px] items-center gap-2 rounded-[20px] bg-[#f3cf98] pl-2 pr-3 text-left"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-burnt-orange">
-                  <IconRepeat size={20} stroke={2.2} className="text-ink" />
-                </span>
+                <img src={STICKERS.kask} alt="" className="h-[54px] w-[54px] shrink-0 rotate-6 object-contain" />
                 <span className="min-w-0 leading-tight">
-                  <strong className="block text-[15px]">Pętla</strong>
-                  <span className="text-xs text-vanilla-deep">wróć do startu</span>
+                  <strong className="block text-[17px]">Pętla</strong>
+                  <span className="whitespace-nowrap text-[13px] text-ink">wróć do startu</span>
                 </span>
               </button>
             </div>
@@ -802,9 +809,9 @@ function MobilePlanner({ p, sheet, setSheet }) {
               <button
                 type="button"
                 onClick={() => setSheet('result')}
-                className="flex h-9 w-full items-center gap-2 rounded-full border border-[#EFE0BC] bg-white px-3.5 text-[13px] font-semibold"
+                className="tap flex h-9 w-full items-center gap-2 rounded-full border border-[#e6dfb4] bg-cream px-3.5 text-[13px] font-semibold"
               >
-                <span className="h-2 w-2 rounded-full bg-burnt-orange" />
+                <span className="h-2 w-2 rounded-full bg-poppy" />
                 Wróć do trasy · {formatKm(p.routeStats.distanceKm)} km
                 <IconArrowRight size={15} className="ml-auto text-rust" />
               </button>
@@ -816,7 +823,7 @@ function MobilePlanner({ p, sheet, setSheet }) {
         {sheet === 'plan' && (
           <section
             aria-label={p.routeMode === 'Loop' ? 'Planowanie pętli' : 'Planowanie trasy z A do B'}
-            className="pointer-events-auto flex max-h-[66dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-10px_30px_rgba(42,26,18,0.14)]"
+            className="pointer-events-auto flex max-h-[66dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-10px_30px_rgba(40,54,24,0.14)]"
           >
             <div className="shrink-0 space-y-2 px-4">
               <SheetHandle handle={handle} label={sheetLabel} />
@@ -830,11 +837,11 @@ function MobilePlanner({ p, sheet, setSheet }) {
                   aria-expanded={prefsOpen}
                   aria-controls="m-preferences"
                   onClick={() => setPrefsOpen((open) => !open)}
-                  className="flex h-10 w-full items-center gap-2 rounded-[14px] border border-[#EFE0BC] bg-white px-3 text-left"
+                  className="tap flex h-10 w-full items-center gap-2 rounded-[14px] border border-[#e6dfb4] bg-cream px-3 text-left"
                 >
                   <IconAdjustmentsHorizontal size={16} className="shrink-0 text-burnt-orange-dark" />
                   <strong className="text-[13px]">Preferencje</strong>
-                  <span className="min-w-0 flex-1 truncate text-xs text-[#6B4E3D]">{preferencesSummary(p)}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs text-[#4d5a2b]">{preferencesSummary(p)}</span>
                   <IconChevronDown size={16} stroke={2.4} className={`shrink-0 transition ${prefsOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {prefsOpen && (
@@ -861,11 +868,15 @@ function MobilePlanner({ p, sheet, setSheet }) {
         {sheet === 'saved' && (
           <section
             aria-label="Zapisane trasy"
-            className={`pointer-events-auto flex max-h-[82dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-14px_40px_rgba(42,26,18,0.16)] ${bottomPad}`}
+            className={`pointer-events-auto relative flex max-h-[82dvh] flex-col rounded-t-[24px] bg-vanilla shadow-[0_-14px_40px_rgba(40,54,24,0.16)] ${bottomPad}`}
           >
+            {mapReady && <Bush kind="jalowiec" delay={260} className="bottom-[calc(100%-18px)] left-[-40px] z-[-1] w-[140px]" />}
             <div className="shrink-0 px-[18px]">
               <SheetHandle handle={handle} label={sheetLabel} />
-              <h1 className="font-serif text-[22px] font-medium text-ink">Zapisane</h1>
+              <div className="flex items-center justify-between">
+                <h1 className="font-display text-[27px] leading-[1.2] text-ink">Zapisane</h1>
+                <img src={STICKERS.kubek} alt="" className="-my-3 h-14 w-14 rotate-6 object-contain" />
+              </div>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-[18px] py-3">
               <SheetMessages p={p} />
@@ -884,7 +895,7 @@ function MobilePlanner({ p, sheet, setSheet }) {
                   }}
                 />
               ) : (
-                <div className="space-y-3 rounded-[22px] bg-white p-5">
+                <div className="space-y-3 rounded-[22px] bg-cream p-5">
                   <p className="text-[15px] text-ink-muted">Zaloguj się, aby zapisywać trasy i wracać do nich na każdym urządzeniu.</p>
                   <PrimaryAction onClick={p.openAuth}>Zaloguj się</PrimaryAction>
                 </div>

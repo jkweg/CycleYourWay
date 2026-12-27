@@ -1,4 +1,6 @@
 import Sheet from './ui/Sheet'
+import { HeaderArt } from './ui/ornaments'
+import { STICKERS } from '../lib/ornaments'
 import { BrandMark } from './brand/BikeGlyph'
 export type LegalDocType = 'privacy' | 'terms'
 
@@ -124,17 +126,19 @@ const TERMS: LegalDoc = {
   ],
 }
 
+const HEADER = { color: '#b4e1fb', sticker: 'kubek' as const }
+
 function LegalContent({ doc }: { doc: LegalDoc }) {
   return (
     <div className="space-y-6 text-[15px] leading-7 text-ink-muted">
       {doc.sections.map((section) => (
         <section key={section.heading}>
-          <h3 className="font-serif text-xl font-medium text-ink">{section.heading}</h3>
+          <h3 className="font-display text-[21px] leading-[1.25] text-ink">{section.heading}</h3>
           {section.items && (
             <ul className="mt-2 space-y-1.5">
               {section.items.map((item) => (
                 <li key={item} className="flex gap-2.5">
-                  <span aria-hidden="true" className="mt-[11px] h-1.5 w-1.5 shrink-0 rounded-full bg-burnt-orange" />
+                  <span aria-hidden="true" className="mt-[11px] h-1.5 w-1.5 shrink-0 rounded-full bg-poppy" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -143,7 +147,7 @@ function LegalContent({ doc }: { doc: LegalDoc }) {
           {section.body && <p className="mt-2">{section.body}</p>}
         </section>
       ))}
-      {doc.updated && <p className="text-xs text-[#8C6B52]">Wersja z dnia {doc.updated}.</p>}
+      {doc.updated && <p className="text-xs text-[#606c38]">Wersja z dnia {doc.updated}.</p>}
     </div>
   )
 }
@@ -155,20 +159,31 @@ export function LegalStandalone({ type }: { type: LegalDocType }) {
   const otherLabel = type === 'terms' ? 'Polityka prywatności' : 'Regulamin'
 
   return (
-    <div className="min-h-dvh bg-vanilla px-5 pb-16 pt-10 text-ink">
-      <article className="mx-auto max-w-2xl">
-        <a href="/" className="inline-flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.16em] text-ink">
-          <BrandMark />
-          Cycle Your Way
-        </a>
-        <h1 className="mt-10 font-serif text-[clamp(2.4rem,7vw,3.6rem)] font-medium leading-[1.02] tracking-[-0.02em]">
-          {doc.title}
-        </h1>
-        <div className="mt-10 rounded-[28px] bg-white p-6 shadow-[0_20px_50px_-30px_rgba(42,26,18,0.35)] sm:p-9">
+    <div className="min-h-dvh bg-vanilla pb-16 text-ink">
+      <header className="relative overflow-hidden px-5 pb-14 pt-6 sm:pb-16" style={{ background: HEADER.color }}>
+        <HeaderArt />
+        <div className="relative mx-auto max-w-2xl">
+          <a
+            href="/"
+            className="inline-flex min-h-11 items-center gap-2.5 text-xs font-bold uppercase tracking-[0.16em] text-ink"
+          >
+            <BrandMark />
+            Cycle Your Way
+          </a>
+          <h1 className="mt-6 pr-24 font-display text-[clamp(2.4rem,7vw,3.6rem)] leading-[1.2] sm:pr-32">{doc.title}</h1>
+          <img
+            src={STICKERS[HEADER.sticker]}
+            alt=""
+            className="pointer-events-none absolute bottom-0 right-0 h-20 w-20 rotate-6 object-contain sm:h-28 sm:w-28"
+          />
+        </div>
+      </header>
+      <article className="mx-auto mt-6 max-w-2xl px-5">
+        <div className="rounded-[28px] bg-cream p-6 shadow-[0_20px_50px_-30px_rgba(40,54,24,0.35)] sm:p-9">
           <LegalContent doc={doc} />
         </div>
         <nav className="mt-8 flex flex-wrap gap-3 text-sm font-semibold">
-          <a href="/" className="press inline-flex h-11 items-center rounded-full bg-ink px-5 text-white">
+          <a href="/" className="press inline-flex h-11 items-center rounded-full bg-wine px-5 text-vanilla">
             Strona główna
           </a>
           <a href={otherHref} className="press inline-flex h-11 items-center rounded-full border-[1.5px] border-ink/20 px-5 text-ink">
@@ -190,11 +205,11 @@ function LegalPage({ type, onClose }: LegalPageProps) {
   const href = type === 'terms' ? '/terms' : '/privacy'
 
   return (
-    <Sheet open onClose={onClose} eyebrow="Dokumenty" title={doc.title} size="lg">
+    <Sheet open onClose={onClose} eyebrow="Dokumenty" title={doc.title} header={HEADER} size="lg">
       <LegalContent doc={doc} />
-      <p className="mt-6 text-sm text-[#8C6B52]">
+      <p className="mt-6 text-sm text-[#606c38]">
         Stały adres:{' '}
-        <a href={href} className="font-semibold text-rust underline-offset-4 hover:underline">
+        <a href={href} className="tap font-semibold text-rust underline underline-offset-4">
           cycleyourway.pl{href}
         </a>
       </p>

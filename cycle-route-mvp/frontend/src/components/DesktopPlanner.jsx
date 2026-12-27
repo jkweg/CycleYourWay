@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
+import { IconPlayerPlayFilled } from '@tabler/icons-react'
 import SavedRoutes from '../SavedRoutes'
 import AddressAutocomplete from './AddressAutocomplete'
 import PlannerSidebar from './PlannerSidebar'
@@ -8,6 +9,7 @@ import MapRouteDetailsBar from './MapRouteDetailsBar'
 import LoopDistanceControl from './LoopDistanceControl'
 import RoutePreferencesPanel from './RoutePreferencesPanel'
 import CollapsibleSection from './CollapsibleSection'
+import { CornerBushes, GoCircle, HeaderArt } from './ui/ornaments'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
 
@@ -95,25 +97,31 @@ export default function DesktopPlanner({
   selectedRouteSteepness,
   asphaltSharePercent,
 }) {
+  // The bushes load only after the map, so they never slow it down.
+  const [mapReady, setMapReady] = useState(false)
+  const handleMapReady = useCallback(() => setMapReady(true), [])
+  const savedView = plannerPanel === 'saved' || plannerPanel === 'savedDetail'
+  const headerColor = savedView ? '#f9cfc8' : routeMode === 'Loop' ? '#f3cf98' : '#b4e1fb'
+  const headerSticker = savedView ? 'kubek' : routeMode === 'Loop' ? 'kask' : 'mapa'
   const accountBar = (
-    <div className="soft-panel rounded-xl border border-sand bg-[#FFF4D6] px-3 py-2 text-sm">
+    <div className="soft-panel rounded-xl border border-sand bg-[#fefae0] px-3 py-2 text-sm">
       {isAuthenticated ? (
         <div className="flex items-center justify-between gap-2">
           <p className="min-w-0 truncate text-xs text-stone-700" title={user?.email}>
-            <span className="font-medium text-[#FC6C26]">Konto:</span> {user?.email}
+            <span className="font-medium text-wine">Konto:</span> {user?.email}
           </p>
           <div className="flex shrink-0 gap-1.5">
             <button
               type="button"
               onClick={() => setShowProfileModal(true)}
-              className="rounded-lg border border-sand px-2.5 py-1.5 text-[11px] font-semibold text-stone-800"
+              className="tap rounded-lg border border-sand px-2.5 py-1.5 text-[11px] font-semibold text-stone-800"
             >
               Profil
             </button>
             <button
               type="button"
               onClick={logout}
-              className="rounded-lg border border-sand px-2.5 py-1.5 text-[11px] font-semibold text-stone-800"
+              className="tap rounded-lg border border-sand px-2.5 py-1.5 text-[11px] font-semibold text-stone-800"
             >
               Wyloguj
             </button>
@@ -123,7 +131,7 @@ export default function DesktopPlanner({
         <button
           type="button"
           onClick={() => setShowAuthModal(true)}
-          className="w-full rounded-lg bg-ink px-3 py-2.5 text-xs font-semibold text-white"
+          className="tap w-full rounded-lg bg-ink px-3 py-2.5 text-xs font-semibold text-vanilla"
         >
           Zaloguj się
         </button>
@@ -134,9 +142,10 @@ export default function DesktopPlanner({
   return (
         <section
           ref={plannerSectionRef}
-          className="relative z-10 px-0 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-0 md:px-5 md:pb-5 md:pt-4"
+          className="relative z-10 cyw-meadow md:min-h-full px-0 pb-[var(--safe-area-inset-bottom,env(safe-area-inset-bottom))] pt-0 md:px-7 md:pb-9 md:pt-5"
+          style={{ '--bush-gap': routeGeoJson ? '0px' : '66px' }}
         >
-          <div className="mx-auto flex max-w-[1600px] flex-col overflow-x-hidden border-0 bg-[#FFF4D6] text-stone-800 md:h-[calc(100dvh-2.25rem)] md:min-h-[640px] md:flex-row md:overflow-hidden md:rounded-[1.5rem] md:border md:border-sand/90 md:shadow-[0_20px_55px_-34px_rgba(74,43,32,0.48)]">
+          <div className="mx-auto flex max-w-[1600px] flex-col overflow-x-hidden border-0 bg-[#fefae0] text-stone-800 md:h-[calc(100dvh-3.5rem)] md:min-h-[640px] md:flex-row md:overflow-hidden md:rounded-[1.75rem] md:shadow-[0_20px_55px_-34px_rgba(40,54,24,0.48)]">
             <PlannerSidebar
               open={sidebarOpen}
               setOpen={setSidebarOpen}
@@ -152,25 +161,29 @@ export default function DesktopPlanner({
             />
 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-      <aside className="order-2 flex w-full flex-col border-r border-sand bg-[linear-gradient(180deg,#F8EBCF_0%,#F2DFC0_100%)] shadow-[0_12px_44px_rgba(95,74,53,0.12)] md:order-1 md:h-full md:min-h-0 md:w-[26rem] md:shrink-0">
-        <div className="shrink-0 space-y-3 border-b border-sand/80 bg-white/20 p-4 pb-3 backdrop-blur-sm md:space-y-4 md:p-6 md:pb-4">
-          <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-[#E08A50]/45 bg-[#FFF8E8]/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-orange-900">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#FC6C26]" />
+      <aside className="order-2 flex w-full flex-col border-r border-sand bg-[linear-gradient(180deg,#fefae0_0%,#f7f2d2_100%)] shadow-[0_12px_44px_rgba(40,54,24,0.12)] md:order-1 md:h-full md:min-h-0 md:w-[26rem] md:shrink-0">
+        <div className="relative shrink-0 overflow-hidden p-4 pb-7 transition-colors duration-300 md:px-6 md:pb-8 md:pt-5" style={{ background: headerColor }}>
+          <HeaderArt
+            sticker={headerSticker}
+            stickerClassName="right-4 top-3 h-20 w-20 rotate-6 md:right-5 md:top-6 md:h-[92px] md:w-[92px]"
+          />
+          <div className="relative pr-24 md:pr-[104px]">
+            <p className="inline-flex items-center gap-2 rounded-full bg-cream/85 px-2.5 py-1 text-[12px] font-bold text-ink">
+              <span className="h-1.5 w-1.5 rounded-full bg-poppy" />
               {plannerPanel === 'saved' || plannerPanel === 'savedDetail'
                 ? 'Biblioteka tras'
                 : routeMode === 'AtoB'
                   ? 'A → B'
                   : 'Pętla'}
             </p>
-            <h1 className="mt-2 font-serif text-xl font-semibold tracking-tight text-[#4a3226] md:text-2xl">
+            <h1 className="mt-2 font-display text-[28px] leading-[1.15] text-ink md:text-[34px]">
               {plannerPanel === 'saved'
                 ? 'Zapisane trasy'
                 : plannerPanel === 'savedDetail'
                   ? 'Szczegóły trasy'
                   : 'Planer'}
             </h1>
-            <p className="mt-1 hidden text-[15px] leading-6 text-stone-800 md:block">
+            <p className="mt-1 hidden text-[15px] leading-[1.35] text-ink md:block">
               {plannerPanel === 'saved'
                 ? 'Wybierz trasę z listy, aby zobaczyć ją na mapie i zarządzać nią.'
                 : plannerPanel === 'savedDetail'
@@ -182,7 +195,7 @@ export default function DesktopPlanner({
           <div className="md:hidden">{accountBar}</div>
 
           {saveSuccessMessage && (
-            <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-medium text-orange-900">
+            <p className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
               {saveSuccessMessage}
             </p>
           )}
@@ -209,11 +222,11 @@ export default function DesktopPlanner({
           )}
 
           {plannerPanel === 'savedDetail' && !isAuthenticated && (
-            <div className="soft-panel rounded-xl border border-[#E08A50] bg-orange-50 p-4 text-sm text-stone-800">
+            <div className="soft-panel rounded-xl border border-[#dda15e] bg-orange-50 p-4 text-sm text-stone-800">
               <p className="text-xs font-semibold uppercase tracking-wide text-orange-800">
                 Udostępniona trasa
               </p>
-              <p className="mt-2 text-lg font-semibold text-[#FC6C26]">
+              <p className="mt-2 text-lg font-semibold text-wine">
                 {loadedSavedRouteName || 'Trasa'}
               </p>
               <p className="mt-2 text-xs leading-5 text-stone-700">
@@ -222,7 +235,7 @@ export default function DesktopPlanner({
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="soft-button mt-3 w-full rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white"
+                className="tap soft-button mt-3 w-full rounded-full bg-wine px-4 py-2.5 text-sm font-semibold text-vanilla"
               >
                 Zaloguj się
               </button>
@@ -237,11 +250,11 @@ export default function DesktopPlanner({
                   <div>
                     <label
                       htmlFor="start-point-input"
-                      className="mb-1.5 block text-[15px] font-bold text-[#4a3226]"
+                      className="mb-1.5 block text-[15px] font-bold text-[#283618]"
                     >
                       Skąd
                       {startPoint ? (
-                        <span className="ml-2 align-middle text-xs font-semibold text-[#FC6C26]">
+                        <span className="ml-2 align-middle text-[13px] font-semibold text-sage">
                           • ustawiony
                         </span>
                       ) : null}
@@ -259,7 +272,7 @@ export default function DesktopPlanner({
                         type="button"
                         onClick={() => geocodeAddress('start')}
                         disabled={isSearchingStart}
-                        className="soft-button shrink-0 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white transition hover:bg-ink-muted disabled:bg-sand"
+                        className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla transition hover:bg-ink-muted disabled:bg-sand"
                       >
                         {isSearchingStart ? '...' : 'Szukaj'}
                       </button>
@@ -268,7 +281,7 @@ export default function DesktopPlanner({
                       type="button"
                       onClick={handleUseMyLocation}
                       disabled={isLocating}
-                      className="mt-2 text-sm font-semibold text-[#E05518] underline-offset-2 hover:underline disabled:opacity-60"
+                      className="tap mt-2 text-sm font-semibold text-[#9b4d16] underline-offset-2 hover:underline disabled:opacity-60"
                     >
                       {isLocating ? 'Pobieranie lokalizacji…' : 'Użyj mojej lokalizacji'}
                     </button>
@@ -277,11 +290,11 @@ export default function DesktopPlanner({
                   <div>
                     <label
                       htmlFor="end-point-input"
-                      className="mb-1.5 block text-[15px] font-bold text-[#4a3226]"
+                      className="mb-1.5 block text-[15px] font-bold text-[#283618]"
                     >
                       Dokąd
                       {endPoint ? (
-                        <span className="ml-2 align-middle text-xs font-semibold text-[#FC6C26]">
+                        <span className="ml-2 align-middle text-[13px] font-semibold text-sage">
                           • ustawiony
                         </span>
                       ) : null}
@@ -299,7 +312,7 @@ export default function DesktopPlanner({
                         type="button"
                         onClick={() => geocodeAddress('end')}
                         disabled={isSearchingEnd}
-                        className="soft-button shrink-0 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white transition hover:bg-ink-muted disabled:bg-sand"
+                        className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla transition hover:bg-ink-muted disabled:bg-sand"
                       >
                         {isSearchingEnd ? '...' : 'Szukaj'}
                       </button>
@@ -326,13 +339,13 @@ export default function DesktopPlanner({
                         <span>
                           Punkt pośredni {index + 1}
                           {stop.point ? (
-                            <span className="ml-2 text-xs font-semibold text-[#FC6C26]">• OK</span>
+                            <span className="ml-2 text-[13px] font-semibold text-sage">• OK</span>
                           ) : null}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleRemoveViaStop(stop.id)}
-                          className="text-xs font-semibold text-rose-700 hover:underline"
+                          className="tap text-xs font-semibold text-rose-700 hover:underline"
                         >
                           Usuń
                         </button>
@@ -349,7 +362,7 @@ export default function DesktopPlanner({
                         <button
                           type="button"
                           onClick={() => geocodeAddress('via', stop.id)}
-                          className="soft-button shrink-0 rounded-xl bg-ink px-3.5 py-2.5 text-sm font-semibold text-white"
+                          className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla"
                         >
                           Szukaj
                         </button>
@@ -362,7 +375,7 @@ export default function DesktopPlanner({
                       type="button"
                       onClick={handleAddViaStop}
                       disabled={viaStops.length >= 5}
-                      className="rounded-lg px-2 py-1.5 text-sm font-semibold text-[#E05518] underline-offset-2 hover:underline disabled:opacity-40"
+                      className="tap rounded-lg px-2 py-1.5 text-sm font-semibold text-[#9b4d16] underline-offset-2 hover:underline disabled:opacity-40"
                     >
                       + Punkt pośredni
                     </button>
@@ -370,7 +383,7 @@ export default function DesktopPlanner({
                       type="button"
                       onClick={handleReverseRoute}
                       disabled={!startPoint && !endPoint}
-                      className="rounded-lg px-2 py-1.5 text-sm font-semibold text-stone-600 underline-offset-2 hover:underline disabled:opacity-40"
+                      className="tap rounded-lg px-2 py-1.5 text-sm font-semibold text-stone-600 underline-offset-2 hover:underline disabled:opacity-40"
                     >
                       Odwróć trasę
                     </button>
@@ -393,21 +406,19 @@ export default function DesktopPlanner({
                     type="button"
                     onClick={handleRouteSubmit}
                     disabled={!startPoint || !endPoint || isLoadingRoute}
-                    className="soft-button w-full rounded-full bg-ink px-4 py-3.5 text-base font-bold text-white shadow-[0_12px_26px_-14px_rgba(42,26,18,0.7)] transition hover:bg-ink-muted disabled:cursor-not-allowed disabled:bg-sand disabled:shadow-none"
+                    className="cyw-main"
                   >
                     {isLoadingRoute ? (
-                      <>
-                        <span aria-hidden="true" className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white align-[-2px] [animation-duration:0.65s]" />
-                        Wyznaczanie…
-                      </>
+                      'Wyznaczanie…'
                     ) : (
                       'Wyznacz trasę'
                     )}
+                    <GoCircle busy={isLoadingRoute} />
                   </button>
                   <button
                     type="button"
                     onClick={clearCurrentPlan}
-                    className="w-full py-1.5 text-sm font-semibold text-stone-500 underline-offset-2 hover:text-stone-700 hover:underline"
+                    className="tap w-full py-1.5 text-sm font-semibold text-stone-500 underline-offset-2 hover:text-stone-700 hover:underline"
                   >
                     Wyczyść
                   </button>
@@ -418,11 +429,11 @@ export default function DesktopPlanner({
                 <div>
                   <label
                     htmlFor="loop-start-point-input"
-                    className="mb-1.5 block text-[15px] font-bold text-[#4a3226]"
+                    className="mb-1.5 block text-[15px] font-bold text-[#283618]"
                   >
                     Start pętli
                     {startPoint ? (
-                      <span className="ml-2 align-middle text-xs font-semibold text-[#FC6C26]">
+                      <span className="ml-2 align-middle text-[13px] font-semibold text-sage">
                         • ustawiony
                       </span>
                     ) : null}
@@ -440,7 +451,7 @@ export default function DesktopPlanner({
                       type="button"
                       onClick={() => geocodeAddress('start')}
                       disabled={isSearchingStart}
-                      className="soft-button shrink-0 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-white transition hover:bg-ink-muted disabled:bg-sand"
+                      className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla transition hover:bg-ink-muted disabled:bg-sand"
                     >
                       {isSearchingStart ? '...' : 'Szukaj'}
                     </button>
@@ -449,7 +460,7 @@ export default function DesktopPlanner({
                     type="button"
                     onClick={handleUseMyLocation}
                     disabled={isLocating}
-                    className="mt-2 text-sm font-semibold text-[#E05518] underline-offset-2 hover:underline disabled:opacity-60"
+                    className="tap mt-2 text-sm font-semibold text-[#9b4d16] underline-offset-2 hover:underline disabled:opacity-60"
                   >
                     {isLocating ? 'Pobieranie lokalizacji…' : 'Użyj mojej lokalizacji'}
                   </button>
@@ -473,21 +484,19 @@ export default function DesktopPlanner({
                     type="button"
                     onClick={handleLoopSubmit}
                     disabled={!startPoint || isLoadingRoute}
-                    className="soft-button w-full rounded-full bg-ink px-4 py-3.5 text-base font-bold text-white shadow-[0_12px_26px_-14px_rgba(42,26,18,0.7)] transition hover:bg-ink-muted disabled:cursor-not-allowed disabled:bg-sand disabled:shadow-none"
+                    className="cyw-main"
                   >
                     {isLoadingRoute ? (
-                      <>
-                        <span aria-hidden="true" className="mr-2 inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white align-[-2px] [animation-duration:0.65s]" />
-                        Generowanie…
-                      </>
+                      'Generowanie…'
                     ) : (
                       'Wygeneruj pętlę'
                     )}
+                    <GoCircle busy={isLoadingRoute} />
                   </button>
                   <button
                     type="button"
                     onClick={clearCurrentPlan}
-                    className="w-full py-1.5 text-sm font-semibold text-stone-500 underline-offset-2 hover:text-stone-700 hover:underline"
+                    className="tap w-full py-1.5 text-sm font-semibold text-stone-500 underline-offset-2 hover:text-stone-700 hover:underline"
                   >
                     Wyczyść
                   </button>
@@ -509,8 +518,9 @@ export default function DesktopPlanner({
                   type="button"
                   onClick={handleStartRide}
                   disabled={isPreparingRide}
-                  className="soft-button w-full rounded-full bg-burnt-orange px-4 py-3.5 text-base font-bold text-ink shadow-[0_10px_24px_-14px_rgba(224,85,24,0.85)] transition hover:bg-[#FF8445] disabled:opacity-60"
+                  className="soft-button flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-leaf px-4 text-[17px] font-bold text-ink transition hover:bg-[#a9c65c] disabled:opacity-60"
                 >
+                  <IconPlayerPlayFilled size={17} aria-hidden="true" />
                   {isPreparingRide ? 'Przygotowywanie…' : 'Nawiguj'}
                 </button>
 
@@ -524,7 +534,7 @@ export default function DesktopPlanner({
                     type="button"
                     onClick={handleSaveRouteClick}
                     disabled={isSavingRoute}
-                    className="w-full rounded-xl border border-sand bg-cream px-4 py-2.5 text-sm font-semibold text-[#4a3226] disabled:opacity-60"
+                    className="tap w-full press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-4 py-2.5 text-sm font-semibold text-[#283618] disabled:opacity-60"
                   >
                     {isSavingRoute
                       ? 'Zapisywanie...'
@@ -536,14 +546,14 @@ export default function DesktopPlanner({
                     <button
                       type="button"
                       onClick={handleOpenOnPhone}
-                      className="rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm font-semibold text-[#4a3226]"
+                      className="tap press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-3 py-2.5 text-sm font-semibold text-[#283618]"
                     >
                       Na telefon
                     </button>
                     <button
                       type="button"
                       onClick={handleExportToGpx}
-                      className="rounded-xl border border-sand bg-cream px-3 py-2.5 text-sm font-semibold text-[#4a3226]"
+                      className="tap press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-3 py-2.5 text-sm font-semibold text-[#283618]"
                     >
                       GPX
                     </button>
@@ -551,7 +561,7 @@ export default function DesktopPlanner({
                   <button
                     type="button"
                     onClick={handleExportToGoogleMaps}
-                    className="text-left text-xs font-semibold text-stone-500 underline-offset-2 hover:text-[#E05518] hover:underline"
+                    className="tap text-left text-xs font-semibold text-stone-500 underline-offset-2 hover:text-[#9b4d16] hover:underline"
                   >
                     Otwórz w Google Maps (przybliżone)
                   </button>
@@ -566,7 +576,7 @@ export default function DesktopPlanner({
         <div className="shrink-0 px-4 pb-3 pt-0 md:px-6 md:pb-4">
           {(isLoadingRoute || error || (!startPoint && !endPoint)) && (
             <div className="px-0.5 text-sm text-stone-600">
-              {isLoadingRoute && <p className="font-medium text-[#4a3226]">Wyznaczanie trasy…</p>}
+              {isLoadingRoute && <p className="font-medium text-[#283618]">Wyznaczanie trasy…</p>}
               {!isLoadingRoute && !startPoint && routeMode === 'AtoB' && (
                 <p>Uzupełnij skąd i dokąd — albo zaznacz na mapie.</p>
               )}
@@ -597,10 +607,10 @@ export default function DesktopPlanner({
       </aside>
 
       <div className="relative order-1 flex w-full shrink-0 flex-col md:order-2 md:h-full md:min-h-0 md:w-auto md:flex-1 md:shrink">
-        <div className="relative m-2 h-[46vh] min-h-[280px] overflow-hidden rounded-xl border border-sand bg-[#FFF4D6] md:m-0 md:h-auto md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:border-l md:border-sand">
+        <div className="relative m-2 h-[46vh] min-h-[280px] overflow-hidden rounded-xl border border-sand bg-[#fefae0] md:m-0 md:h-auto md:min-h-0 md:flex-1 md:rounded-none md:border-0 md:border-l md:border-sand">
           <Suspense
             fallback={
-              <ChunkFallback label="Ładowanie mapy..." className="h-full min-h-[240px] bg-[#FFF4D6]" />
+              <ChunkFallback label="Ładowanie mapy..." className="h-full min-h-[240px] bg-[#fefae0]" />
             }
           >
             <PlannerMap
@@ -619,6 +629,7 @@ export default function DesktopPlanner({
               onEndDrag={handleEndDrag}
               onViaDrag={handleViaDrag}
               allowPointSelection={!routeGeoJson}
+              onReady={handleMapReady}
             />
           </Suspense>
         </div>
@@ -635,6 +646,7 @@ export default function DesktopPlanner({
       </div>
             </div>
           </div>
+          {mapReady && <CornerBushes />}
         </section>
   )
 }
