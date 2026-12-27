@@ -486,6 +486,12 @@ h2 {
   animation-delay: calc(var(--i, 0) * 55ms);
 }
 
+/* The hero phone rises while the page scrolls. As a scroll anchor it would drag the
+   page back by the same distance, so a tap could land next to the button. */
+#top {
+  overflow-anchor: none;
+}
+
 /* Floating chips and the phone pop in after the letters. */
 @keyframes cyw-pop-in {
   from {
