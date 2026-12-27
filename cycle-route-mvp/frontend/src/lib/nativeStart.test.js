@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hide = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 const isNativePlatform = vi.hoisted(() => vi.fn(() => true))
-vi.mock('@capacitor/splash-screen', () => ({ SplashScreen: { hide } }))
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({ hide }) }))
 vi.mock('./platform', () => ({ isNativePlatform }))
 
 const { hideNativeSplash } = await import('./nativeStart')

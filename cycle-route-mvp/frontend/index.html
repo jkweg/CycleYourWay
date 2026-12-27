@@ -64,6 +64,66 @@
       .cyw-returning #boot-splash {
         background: #fefae0;
       }
+      /* Shown when the app does not start. Looks like ErrorBoundary, without its fonts and images. */
+      #boot-splash.boot-failed {
+        display: flex;
+        overflow-y: auto;
+        padding: 16px;
+        font-family: system-ui, sans-serif;
+      }
+      .cyw-returning #boot-splash.boot-failed {
+        background: #f1eac4;
+      }
+      #boot-error {
+        margin: auto;
+        width: 100%;
+        max-width: 420px;
+        overflow: hidden;
+        border-radius: 28px;
+        background: #fefae0;
+        box-shadow: 0 30px 80px rgba(40, 54, 24, 0.25);
+        color: #283618;
+        text-align: center;
+      }
+      #boot-error svg {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        height: 116px;
+        padding: 18px;
+        background: #f3cf98;
+      }
+      #boot-error div {
+        padding: 20px 24px 24px;
+      }
+      #boot-error h1 {
+        margin: 0;
+        font: 700 25px/1.25 sans-serif-condensed, 'Arial Narrow', Impact, sans-serif;
+        letter-spacing: 0;
+        text-transform: uppercase;
+        text-wrap: balance;
+        color: #731414;
+      }
+      #boot-error p {
+        margin: 8px 0 0;
+        font-size: 15px;
+        line-height: 1.6;
+      }
+      #boot-error button {
+        margin-top: 20px;
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 24px;
+        background: #731414;
+        color: #fefae0;
+        font: 700 16px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      #boot-error button:focus-visible {
+        outline: 3px solid #283618;
+        outline-offset: 3px;
+      }
     </style>
   </head>
   <body>
@@ -78,6 +138,49 @@
       }
     </script>
     <div id="boot-splash" aria-hidden="true"></div>
+    <template id="boot-error-template">
+      <div id="boot-error" role="alert">
+        <svg aria-hidden="true" viewBox="0 0 116 116">
+          <circle cx="58" cy="58" r="50" fill="#fefae0" stroke="#ee5a36" stroke-width="8" />
+          <path d="M 31 72 C 45 44 69 86 85 48" fill="none" stroke="#283618" stroke-width="8" stroke-linecap="round" />
+        </svg>
+        <div>
+          <h1>Aplikacja się nie wczytała</h1>
+          <p>Spróbuj ponownie. Jeśli to nie pomoże, sprawdź internet i otwórz aplikację jeszcze raz. Twoje zapisane trasy i jazdy są bezpieczne.</p>
+          <button type="button" onclick="location.reload()">Spróbuj ponownie</button>
+        </div>
+      </div>
+    </template>
+    <script>
+      // Message for an app that does not start. It lives in #boot-splash, which Root removes
+      // when it starts, so a late start also removes the message.
+      ;(function () {
+        function showBootError() {
+          var splash = document.getElementById('boot-splash')
+          if (!splash || splash.firstChild) return
+          splash.className = 'boot-failed'
+          splash.removeAttribute('aria-hidden')
+          splash.appendChild(document.getElementById('boot-error-template').content.cloneNode(true))
+          // Android: the system splash would cover the message until its own time limit.
+          // The short wait lets the page fill the screen first (see src/lib/nativeStart.ts).
+          var native = window.Capacitor
+          if (native && native.isNativePlatform && native.isNativePlatform() && native.nativePromise) {
+            setTimeout(function () {
+              native.nativePromise('StartScreen', 'hide', {}).catch(function () {})
+            }, 600)
+          }
+        }
+        // The main file did not load (its element reports it) or threw an error (known by the file name).
+        window.addEventListener('error', function (event) {
+          var main = document.querySelector('script[type="module"][src]')
+          if (main && (event.target === main || event.filename === main.src)) showBootError()
+        }, true)
+        // No error event: this event waits for the main file, however slow the network is.
+        document.addEventListener('DOMContentLoaded', function () {
+          setTimeout(showBootError, 4000)
+        })
+      })()
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

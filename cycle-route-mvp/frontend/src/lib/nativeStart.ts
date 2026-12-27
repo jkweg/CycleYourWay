@@ -1,5 +1,8 @@
-import { SplashScreen } from '@capacitor/splash-screen'
+import { registerPlugin } from '@capacitor/core'
 import { isNativePlatform } from './platform'
+
+// Android: StartScreenPlugin.java. SplashScreen.hide() from JavaScript can crash the app (wrong thread).
+const StartScreen = registerPlugin<{ hide(): Promise<void> }>('StartScreen')
 
 // The logo in the intro stays still for the first 700 ms, so this wait is not visible.
 const FULL_SCREEN_WAIT_MS = 600
@@ -17,7 +20,7 @@ export function hideNativeSplash(): () => void {
   }
   const hide = () => {
     cancel()
-    SplashScreen.hide().catch(() => undefined)
+    StartScreen.hide().catch(() => undefined)
   }
   const check = () => {
     // The two heights can differ by a rounded pixel.
