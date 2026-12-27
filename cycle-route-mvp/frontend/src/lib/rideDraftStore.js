@@ -6,6 +6,8 @@ const DB_VERSION = 1
 const STORE = 'ride-drafts'
 // Kept outside the draft store: an ended ride leaves only its random id and the time, no track or location.
 const ENDED_KEY = 'cyw:ride-ended:'
+// Track points come every few seconds while riding; a longer gap can be a break.
+const MAX_RIDING_GAP_MS = 30_000
 
 function openDatabase() {
   if (typeof indexedDB === 'undefined') {
@@ -73,8 +75,10 @@ export function hasRideEnded(sessionId) {
 export function markRideEnded(sessionId, now = Date.now()) {
   try {
     window.localStorage.setItem(ENDED_KEY + sessionId, String(now))
+    return true
   } catch {
-    // Storage blocked or full: the ride still ends, only another open tab could save it again.
+    // Storage blocked or full: deleteRideDraft leaves the mark in the draft store.
+    return false
   }
 }
 
@@ -99,6 +103,7 @@ const trackLength = draft => draft?.runtime?.track?.length || 0
  */
 export function pickRideDraft(stored, next, { isNew = false, isPaused = false } = {}) {
   if (!stored) return isNew ? next : null
+  if (stored.status === 'ended') return null
   if (stored.status !== 'active' && next.status === 'active') return stored
   if (trackLength(next) < trackLength(stored)) return stored
   // A paused tab only refreshes its own last save.
@@ -133,8 +138,12 @@ export function getRideDraft(sessionId) {
 export async function deleteRideDraft(sessionId) {
   if (!sessionId) return
   // First the mark, so that no other tab can save the ride again in between.
-  markRideEnded(sessionId)
-  await transact('readwrite', store => store.delete(sessionId))
+  const isMarked = markRideEnded(sessionId)
+  await transact('readwrite', store => (
+    isMarked
+      ? store.delete(sessionId)
+      : store.put({ sessionId, status: 'ended', updatedAt: new Date().toISOString() })
+  ))
 }
 
 export async function markRideDraftSynced(sessionId) {
@@ -144,9 +153,28 @@ export async function markRideDraftSynced(sessionId) {
   await saveRideDraft({ ...existing, status: 'synced' })
 }
 
+const allRecords = async () => (await transact('readonly', store => store.getAll())) || []
+
 export async function listRideDrafts() {
-  const records = await transact('readonly', store => store.getAll())
-  return (records || []).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+  const drafts = (await allRecords()).filter(record => record.status !== 'ended')
+  return drafts.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+}
+
+/**
+ * When the ride was last saved: the time from then until resuming is a break, not riding.
+ * Drafts from before `savedAt` have only `updatedAt`, which a paused tab left unchanged while it
+ * kept adding to `pausedMs`. Riding time proven by the track keeps that break from counting twice.
+ */
+export function rideDraftSavedAt(draft, now = Date.now()) {
+  const { savedAt, startedAt = 0, pausedMs = 0, track = [] } = draft?.runtime || {}
+  if (savedAt) return Math.min(savedAt, now)
+  let ridingMs = 0
+  for (let i = 1; i < track.length; i += 1) {
+    const gap = track[i].t - track[i - 1].t
+    if (gap <= MAX_RIDING_GAP_MS) ridingMs += gap
+  }
+  const known = Math.max(Date.parse(draft?.updatedAt) || 0, startedAt + pausedMs + ridingMs)
+  return Math.min(known || now, now)
 }
 
 export function rideDraftExpiresAt(draft) {
@@ -163,9 +191,10 @@ export function isRideDraftExpired(draft, now = Date.now()) {
 
 export async function purgeExpiredRideDrafts(now = Date.now()) {
   forgetOldEndedRides(now)
-  const expired = (await listRideDrafts()).filter(draft => isRideDraftExpired(draft, now))
-  for (const draft of expired) {
-    await deleteRideDraft(draft.sessionId)
+  const expired = (await allRecords()).filter(record => isRideDraftExpired(record, now))
+  for (const { sessionId, status } of expired) {
+    if (status === 'ended') await transact('readwrite', store => store.delete(sessionId))
+    else await deleteRideDraft(sessionId)
   }
   return expired.length
 }

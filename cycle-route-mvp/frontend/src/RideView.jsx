@@ -51,7 +51,7 @@ import { speakText, cancelSpeech } from './lib/tts'
 import { trackEvent } from './lib/monitoring'
 import { startRideTracking } from './lib/backgroundLocation'
 import { isNativePlatform } from './lib/platform'
-import { deleteRideDraft, getRideDraft, hasRideEnded, saveRideDraft } from './lib/rideDraftStore'
+import { deleteRideDraft, getRideDraft, hasRideEnded, rideDraftSavedAt, saveRideDraft } from './lib/rideDraftStore'
 import { withTimeout } from './lib/withTimeout'
 
 const OFF_ROUTE_TRIGGER_MS = 15_000
@@ -71,9 +71,6 @@ const CHEVRON_SPACING_M = 70
 const CHEVRON_MAX = 22
 // After a movement-based heading, ignore the compass for this long.
 const MOVEMENT_HEADING_HOLD_MS = 5000
-
-// The time between the last save and resuming is a break, not riding. Older drafts lack `savedAt`.
-const lastSavedAt = (runtime) => Math.min(runtime?.savedAt || Date.now(), Date.now())
 
 // Marker pozycji użytkownika. Ikonę tworzymy RAZ (zależnie tylko od tego,
 // czy znamy kierunek). Obrót strzałki ustawiamy potem bezpośrednio na
@@ -386,7 +383,7 @@ function RideView({
 
   useEffect(() => {
     if (!startedAtRef.current) startedAtRef.current = Date.now()
-    if (resumeDraft && !pausedAtRef.current) pausedAtRef.current = lastSavedAt(resumeDraft.runtime)
+    if (resumeDraft && !pausedAtRef.current) pausedAtRef.current = rideDraftSavedAt(resumeDraft)
   }, [resumeDraft])
 
   const routeDraft = useMemo(() => ({
@@ -777,7 +774,7 @@ function RideView({
     }
     // The browser can lose the draft during the ride; what this tab remembers is then the only copy.
     if (!stored && !hasRideEnded(sessionId)) return true
-    if (!stored || stored.status === 'synced') {
+    if (!stored || stored.status === 'synced' || stored.status === 'ended') {
       rideFinishedRef.current = true
       onExit()
       return false
@@ -793,7 +790,7 @@ function RideView({
     trackRef.current = track
     startedAtRef.current = runtime.startedAt || startedAtRef.current
     pausedMsRef.current = runtime.pausedMs || 0
-    if (pausedAtRef.current) pausedAtRef.current = lastSavedAt(runtime)
+    if (pausedAtRef.current) pausedAtRef.current = rideDraftSavedAt(stored)
     offRouteEventsRef.current = runtime.offRouteEvents || 0
     recalculationsRef.current = runtime.recalculations || 0
     maxSpeedMpsRef.current = runtime.maxSpeedMps || 0

@@ -176,6 +176,37 @@ test('odrzucona jazda nie wraca z drugiej karty', async ({ page }) => {
   expect(await storedDrafts(page)).toEqual([])
 })
 
+/** Pamięć localStorage pełna co do znaku: nie zmieści się już nawet krótki wpis. */
+const fillLocalStorage = (page: Page) => page.evaluate(() => {
+  let used = ''
+  for (let size = 2 ** 22; size >= 1; size /= 2) {
+    try {
+      for (;;) {
+        localStorage.setItem('full', used + 'x'.repeat(size))
+        used += 'x'.repeat(size)
+      }
+    } catch {
+      // Połowa mniejszy kawałek może się jeszcze zmieścić.
+    }
+  }
+})
+
+test('odrzucona jazda nie wraca z drugiej karty także przy pełnym localStorage', async ({ page }) => {
+  const second = await openTwoTabs(page, 1)
+  await fillLocalStorage(page)
+  await button(page, 'Zakończ nawigację').click()
+  await expect(page.getByText('Jazda wstrzymana')).toBeHidden()
+  await checkpoint(second)
+  // Zostaje sam znak końca jazdy, bez śladu i trasy.
+  expect(await storedDrafts(page)).toEqual([{ sessionId: SESSION, status: 'ended', updatedAt: expect.any(String) }])
+  await button(second, 'Wznów jazdę').click()
+  await expect(second.getByText('Jazda wstrzymana')).toBeHidden()
+  await second.reload()
+  await expect(second.getByText('Zaplanuj trasę', { exact: true })).toBeVisible()
+  await checkpoint(second)
+  await expect(second.getByText('Jazda wstrzymana')).toBeHidden()
+})
+
 async function finish(page: Page) {
   await button(page, 'Zakończ nawigację').click()
   await expect(page.getByText('Koniec jazdy')).toBeVisible()
@@ -257,6 +288,16 @@ test('przerwa między zamknięciem strony a powrotem to nie jazda', async ({ pag
   await rideOn(page, 3)
   await page.goto('/manifest.webmanifest')
   await page.clock.fastForward(BREAK_MS)
+  await page.goto('/')
+  await button(page, 'Wznów jazdę').click()
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
+  expect(await finishedSeconds(page)).toBeLessThan(BREAK_MS / 2000)
+})
+
+test('przerwa nie liczy się też w jeździe zapisanej przed aktualizacją aplikacji', async ({ page }) => {
+  await page.goto('/manifest.webmanifest')
+  await seedRide(page, 2)
+  await page.clock.install({ time: Date.now() + BREAK_MS })
   await page.goto('/')
   await button(page, 'Wznów jazdę').click()
   await expect(button(page, 'Wstrzymaj')).toBeVisible()
