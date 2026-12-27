@@ -201,10 +201,15 @@ test.describe('zapis trasy', () => {
     return rows
   }
 
-  /** Zamyka okno i czeka, aż zniknie. WebKit potrafi zawiesić kliknięcie wysłane w trakcie zamykania. */
   async function closeDialog(page: Page) {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()
+  }
+
+  async function openOnPhone(page: Page) {
+    await button(page, 'Na telefon').click()
+    // Okno słucha Escape dopiero wtedy, gdy ustawia kursor. Wcześniejszy klawisz by przepadł.
+    await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' }).getByRole('button', { name: 'Kopiuj' })).toBeFocused()
   }
 
   async function openSave(page: Page, isMobile: boolean) {
@@ -401,8 +406,7 @@ test.describe('zapis trasy', () => {
     if (isMobile) await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     else {
       await closeDialog(page)
-      await button(page, 'Na telefon').click()
-      await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
+      await openOnPhone(page)
       await closeDialog(page)
     }
     await expect(page.getByRole('dialog')).toBeHidden()
@@ -446,8 +450,7 @@ test.describe('zapis trasy', () => {
       await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
       await expect(dialog.getByRole('alert')).toBeVisible()
       await closeDialog(page)
-      await button(page, 'Na telefon').click()
-      await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
+      await openOnPhone(page)
       await closeDialog(page)
     }
     // Dwa razy: drugie okno startuje z tego, co zapisało pierwsze.
