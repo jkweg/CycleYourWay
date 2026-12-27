@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { AttributionControl, CircleMarker, GeoJSON, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { createViaMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
 import { getMapTileLayer } from './lib/mapTiles'
+import './lib/leafletUnload'
 import { Notice } from './components/ui/controls'
 
 const TILES_TIMEOUT_MS = 10_000
