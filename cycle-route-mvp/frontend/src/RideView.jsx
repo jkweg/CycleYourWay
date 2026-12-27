@@ -372,7 +372,8 @@ function RideView({
   const startedAtRef = useRef(resumeDraft?.runtime?.startedAt || 0)
   const pausedAtRef = useRef(null)
   const pausedMsRef = useRef(resumeDraft?.runtime?.pausedMs || 0)
-  const isPausedRef = useRef(false)
+  // Read by the GPS callback, so it changes together with the state, not after the next render.
+  const isPausedRef = useRef(Boolean(resumeDraft))
   const rideFinishedRef = useRef(resumeDraft?.status === 'completed')
   const draftWriteRef = useRef(Promise.resolve())
   // `updatedAt` of the stored copy this tab last wrote or loaded; null before the first save.
@@ -441,10 +442,6 @@ function RideView({
   useEffect(() => {
     originalFeatureRef.current = feature
   }, [feature])
-
-  useEffect(() => {
-    isPausedRef.current = isPaused
-  }, [isPaused])
 
   const handleRecalculateRoute = useCallback(async ({ silent = false } = {}) => {
     if (!userPos || recalcInFlightRef.current) return
@@ -800,6 +797,7 @@ function RideView({
   const togglePause = async () => {
     if (!isPaused) {
       pausedAtRef.current = Date.now()
+      isPausedRef.current = true
       setIsPaused(true)
       return
     }
@@ -808,6 +806,7 @@ function RideView({
       pausedMsRef.current += Date.now() - pausedAtRef.current
       pausedAtRef.current = null
     }
+    isPausedRef.current = false
     setIsPaused(false)
   }
 
