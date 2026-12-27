@@ -92,7 +92,7 @@ export function SidebarLink({ link, className, ...props }) {
   )
 
   const sharedClassName = cn(
-    'group/sidebar flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[#e0eabb]',
+    'group/sidebar flex items-center min-h-11 gap-3 rounded-xl px-2 py-2 transition hover:bg-[#e0eabb]',
     link.active && 'bg-[#d5e3a3]',
     className,
   )

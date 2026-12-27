@@ -12,11 +12,7 @@ import {
   IconPencil,
   IconPlayerPlayFilled,
   IconRefresh,
-  IconRepeat,
-  IconRoute,
   IconSearch,
-  IconStar,
-  IconStarFilled,
   IconTag,
   IconTrash,
   IconX,
@@ -31,6 +27,8 @@ import { SLOW_MESSAGE, UNCONFIRMED_MESSAGE, toUserMessage } from './lib/userMess
 import { useWaitedFor } from './lib/useWaitedFor'
 import { WRITE_TIMEOUT_MS, withTimeout } from './lib/withTimeout'
 import { Notice, Spinner } from './components/ui/controls'
+import { Stamp } from './components/ui/ornaments'
+import { STICKERS, stampsFor, viewsFor } from './lib/ornaments'
 
 const LOAD_ERROR = 'Nie udało się pobrać tras. Spróbuj ponownie za chwilę.'
 const saveChange = (request) => withTimeout(request, WRITE_TIMEOUT_MS, UNCONFIRMED_MESSAGE)
@@ -46,6 +44,14 @@ const formatDate = (value) => {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+const formatDay = (value) =>
+  new Date(typeof value === 'number' ? value * 1000 : value).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })
+
+function countLabel(count) {
+  const few = count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14)
+  return `${count} ${count === 1 ? 'trasa' : few ? 'trasy' : 'tras'}`
 }
 
 const SELECT_FIELDS =
@@ -95,8 +101,8 @@ function MenuButton({ icon: Icon, danger = false, children, ...props }) {
     <button
       type="button"
       {...props}
-      className={`press flex h-10 items-center gap-2 rounded-full px-3 text-[13px] font-semibold disabled:opacity-50 ${
-        danger ? 'text-[#9A2A12] hover:bg-[#FDE7DF]' : 'text-ink hover:bg-ink/5'
+      className={`press flex h-11 items-center gap-2 rounded-full px-3 text-[13px] font-semibold disabled:opacity-50 ${
+        danger ? 'text-[#9a2212] hover:bg-[#fbe0d8]' : 'text-ink hover:bg-ink/5'
       }`}
     >
       <Icon size={16} stroke={2.2} />
@@ -390,13 +396,15 @@ function SavedRoutes({
 
   if (!isAuthenticated) {
     return (
-      <div className="rounded-[22px] border border-[#EFE0BC] bg-white p-4 text-[15px] text-ink-muted">
+      <div className="rounded-[22px] border border-[#e6dfb4] bg-cream p-4 text-[15px] text-ink-muted">
         Zaloguj się, aby zapisywać i wczytywać swoje trasy.
       </div>
     )
   }
 
   const visibleRoutes = detailMode ? routes.filter((route) => route.id === activeRouteId) : routes
+  const views = viewsFor(routes.map((route) => route.id))
+  const stamps = stampsFor(routes.map((route) => route.id))
   const totalPages = Math.max(1, Math.ceil(totalRoutes / PAGE_SIZE))
   const filters = [
     { value: 'all', label: 'Wszystkie' },
@@ -408,84 +416,94 @@ function SavedRoutes({
 
   return (
     <div className="space-y-3 text-ink">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B4E3D]">
-          {detailMode ? 'Wczytana trasa' : totalRoutes > 0 ? `Zapisane · ${totalRoutes}` : 'Zapisane trasy'}
-        </p>
-        {detailMode && onBackToList ? (
-          <button
-            type="button"
-            onClick={onBackToList}
-            className="press flex h-9 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ink hover:bg-ink/5"
-          >
-            <IconArrowLeft size={16} stroke={2.2} /> Lista
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={loadRoutes}
-            aria-label="Odśwież listę"
-            className="press grid h-9 w-9 place-items-center rounded-full text-ink hover:bg-ink/5"
-          >
-            <IconRefresh size={17} stroke={2.2} />
-          </button>
-        )}
-      </div>
-
-      {!detailMode && (routes.length > 0 || searchTerm || filterMode !== 'all') && (
-        <div className="space-y-2.5">
-          <label className="flex h-11 items-center gap-2.5 rounded-full border border-[#EFE0BC] bg-white px-4 focus-within:border-burnt-orange focus-within:shadow-[0_0_0_4px_rgba(252,108,38,0.15)]">
-            <IconSearch size={17} stroke={2.2} className="shrink-0 text-ink" aria-hidden="true" />
-            <input
-              value={searchTerm}
-              onChange={(event) => {
-                setSearchTerm(event.target.value)
-                setPage(0)
-              }}
-              placeholder="Szukaj po nazwie"
-              aria-label="Szukaj tras"
-              className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#A08A73]"
-            />
-          </label>
-          <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
-            {filters.map((filter) => (
-              <button
-                key={filter.value}
-                type="button"
-                aria-pressed={filterMode === filter.value}
-                onClick={() => {
-                  setFilterMode(filter.value)
-                  setPage(0)
-                }}
-                className={`press h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold ${
-                  filterMode === filter.value ? 'bg-ink text-white' : 'border-[1.5px] border-sand text-ink'
-                }`}
-              >
-                {filter.label}
-              </button>
-            ))}
-            <select
-              value={sortMode}
-              onChange={(event) => {
-                setSortMode(event.target.value)
-                setPage(0)
-              }}
-              aria-label="Sortowanie"
-              className="ml-auto h-9 shrink-0 rounded-full border-[1.5px] border-sand bg-transparent pl-3 pr-2 text-[13px] font-semibold text-ink"
+      {detailMode && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[15px] font-bold">Wczytana trasa</p>
+          {onBackToList && (
+            <button
+              type="button"
+              onClick={onBackToList}
+              className="tap press flex h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ink hover:bg-ink/5"
             >
-              <option value="newest">Najnowsze</option>
-              <option value="favorite">Ulubione najpierw</option>
-              <option value="distance">Najdłuższe</option>
-            </select>
+              <IconArrowLeft size={16} stroke={2.2} /> Lista
+            </button>
+          )}
+        </div>
+      )}
+
+      {!detailMode && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5">
+            {(routes.length > 0 || searchTerm || filterMode !== 'all') && (
+              <label className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-sand bg-cream px-4 focus-within:border-sage focus-within:shadow-[0_0_0_4px_rgba(96,108,56,0.18)]">
+                <IconSearch size={17} stroke={2.2} className="shrink-0 text-ink" aria-hidden="true" />
+                <input
+                  value={searchTerm}
+                  onChange={(event) => {
+                    setSearchTerm(event.target.value)
+                    setPage(0)
+                  }}
+                  placeholder="Szukaj po nazwie"
+                  aria-label="Szukaj tras"
+                  className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#6f764c]"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={loadRoutes}
+              aria-label="Odśwież listę"
+              className="press ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink hover:bg-ink/5"
+            >
+              <IconRefresh size={18} stroke={2.2} />
+            </button>
           </div>
+          {(routes.length > 0 || searchTerm || filterMode !== 'all') && (
+            <>
+              <div className="no-scrollbar -mx-1 !-mb-1 !mt-1 flex items-center gap-0.5 overflow-x-auto px-1 py-1">
+                {filters.map((filter) => (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    aria-pressed={filterMode === filter.value}
+                    onClick={() => {
+                      setFilterMode(filter.value)
+                      setPage(0)
+                    }}
+                    className={`tap press h-9 shrink-0 rounded-full px-[11px] text-[13px] font-semibold ${
+                      filterMode === filter.value ? 'bg-ink text-vanilla' : 'text-ink hover:bg-ink/5'
+                    }`}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-sand/70 pt-1.5 text-[13px]">
+                <p className="text-ink-muted">{countLabel(totalRoutes)}</p>
+                <select
+                  value={sortMode}
+                  onChange={(event) => {
+                    setSortMode(event.target.value)
+                    setPage(0)
+                  }}
+                  aria-label="Sortowanie"
+                  className="-my-1 -mr-1 h-11 rounded-full bg-transparent px-1 text-right font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-sage"
+                >
+                  <option value="newest">Najnowsze</option>
+                  <option value="favorite">Ulubione najpierw</option>
+                  <option value="distance">Najdłuższe</option>
+                </select>
+              </div>
+            </>
+          )}
         </div>
       )}
 
       {isLoading && (
         <div className="space-y-2">
           {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
-          <div className="h-[104px] animate-pulse rounded-[22px] bg-vanilla-deep" />
-          <div className="h-[104px] animate-pulse rounded-[22px] bg-vanilla-deep" />
+          <div className="h-[146px] animate-pulse rounded-[14px] bg-vanilla-deep" />
+          <div className="h-[146px] animate-pulse rounded-[14px] bg-vanilla-deep" />
         </div>
       )}
       {error && !isLoading && (
@@ -494,19 +512,21 @@ function SavedRoutes({
         </Notice>
       )}
       {shareInfo && (
-        <p className="rounded-2xl border border-[#9CC9AE] bg-sage-soft px-4 py-3 text-sm font-medium text-[#1F4D3B]">
+        <p className="rounded-2xl border border-[#b5cf6b] bg-sage-soft px-4 py-3 text-sm font-medium text-[#3f4a1f]">
           {shareInfo}
         </p>
       )}
 
       {!isLoading && visibleRoutes.length === 0 && !error && (
-        <p className="rounded-[22px] border border-dashed border-sand px-4 py-6 text-center text-sm text-ink-muted">
+        <div className="px-4 py-6 text-center text-[15px] text-ink-muted">
+          <img src={STICKERS.kubek} alt="" className="mx-auto mb-3 h-24 w-24 -rotate-6 object-contain" />
           {detailMode ? 'Nie znaleziono tej trasy.' : 'Brak zapisanych tras. Wyznacz trasę i zapisz ją.'}
-        </p>
+        </div>
       )}
 
       <ul className="space-y-2.5">
         {visibleRoutes.map((route) => {
+          const index = routes.indexOf(route)
           const feature = route.geojson?.features?.[0]
           const needsNavRefresh = feature && !routeHasTurnByTurnInstructions(feature)
           const isActive = activeRouteId === route.id || detailMode
@@ -514,60 +534,43 @@ function SavedRoutes({
           const menuOpen = menuOpenId === route.id
 
           return (
-            <li
-              key={route.id}
-              className={`rounded-[22px] border bg-white p-3 transition-[border-color,box-shadow] duration-200 ${
-                isActive ? 'border-burnt-orange/60 shadow-[0_0_0_3px_rgba(252,108,38,0.12)]' : 'border-[#EFE0BC]'
-              }`}
-            >
+            <li key={route.id} className={`rounded-[14px] bg-cream p-2.5 shadow-[0_1px_2px_rgba(40,54,24,0.16),0_10px_22px_-14px_rgba(40,54,24,0.4)] transition-shadow duration-200 ${isActive ? 'ring-[2.5px] ring-sage' : ''}`}>
               <div className="flex gap-3">
-                {thumb ? (
-                  <svg
-                    role="img"
-                    aria-label="Kształt trasy"
-                    viewBox="0 0 64 64"
-                    className="h-16 w-16 shrink-0 rounded-2xl bg-ink"
-                  >
-                    <path
-                      d={thumb.d}
-                      fill="none"
-                      stroke="#FC6C26"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx={thumb.start[0]} cy={thumb.start[1]} r="3.2" fill="#FFFFFF" />
-                  </svg>
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl ${
-                      route.mode === 'Loop' ? 'bg-vanilla' : 'bg-sage-soft'
-                    }`}
-                  >
-                    {route.mode === 'Loop' ? (
-                      <IconRepeat size={26} stroke={2} className="text-burnt-orange-dark" />
-                    ) : (
-                      <IconRoute size={26} stroke={2} className="text-sage" />
-                    )}
-                  </span>
-                )}
+                <div className="relative w-[92px] shrink-0 overflow-hidden rounded-md bg-sage-soft">
+                  <img src={views[index]} alt="" width="216" height="270" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  {thumb && (
+                    <svg
+                      role="img"
+                      aria-label="Kształt trasy"
+                      viewBox="0 0 64 64"
+                      className="absolute inset-0 h-full w-full bg-ink/10"
+                    >
+                      {[
+                        ['#fefae0', 5.5],
+                        ['#ee5a36', 2.8],
+                      ].map(([color, width]) => (
+                        <path key={color} d={thumb.d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+                      ))}
+                      <circle cx={thumb.start[0]} cy={thumb.start[1]} r="3.4" fill="#731414" stroke="#fefae0" strokeWidth="1.6" />
+                    </svg>
+                  )}
+                </div>
 
-                <div className="min-w-0 flex-1">
+                <div className="flex min-h-[116px] min-w-0 flex-1 flex-col">
                   {renamingId === route.id ? (
                     <div className="flex gap-1.5">
                       <input
                         value={renameValue}
                         maxLength={ROUTE_NAME_MAX}
                         onChange={(event) => setRenameValue(event.target.value)}
-                        className="h-10 min-w-0 flex-1 rounded-xl border border-[#EFE0BC] bg-vanilla px-3 text-[16px] outline-none focus:border-burnt-orange"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-sand bg-vanilla px-3 text-[16px] outline-none focus:border-sage"
                         aria-label="Nowa nazwa trasy"
                       />
                       <button
                         type="button"
                         onClick={() => handleRenameSave(route.id)}
                         disabled={Boolean(changingId)}
-                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white disabled:opacity-60"
+                        className="press h-11 rounded-full bg-ink px-3 text-sm font-bold text-vanilla disabled:opacity-60"
                       >
                         {changingId === route.id ? 'Zapisywanie…' : 'Zapisz'}
                       </button>
@@ -578,50 +581,46 @@ function SavedRoutes({
                           setRenameValue('')
                         }}
                         aria-label="Anuluj zmianę nazwy"
-                        className="press grid h-10 w-10 place-items-center rounded-full text-ink hover:bg-ink/5"
+                        className="tap press -mr-1 grid h-11 w-8 shrink-0 place-items-center rounded-full text-ink hover:bg-ink/5"
                       >
                         <IconX size={16} stroke={2.4} />
                       </button>
                     </div>
                   ) : (
                     <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 text-[16px] font-bold leading-snug">{route.name}</p>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <p className="break-words text-[16px] font-bold leading-snug [text-wrap:pretty]">{route.name}</p>
+                        {route.distanceKm != null && (
+                          <p className="mt-1 font-display text-[24px] leading-none text-wine">
+                            {route.distanceKm.toFixed(1).replace('.', ',')}
+                            <span className="font-sans text-[13px] font-bold normal-case tracking-normal text-ink"> km</span>
+                          </p>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => handleToggleFavorite(route)}
                         aria-pressed={route.isFavorite}
                         aria-label={route.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
-                        className="press -mr-1 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full"
+                        title={route.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                        className="press -mr-0.5 -mt-0.5 shrink-0 rounded-md p-0.5 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#119da4]"
                       >
-                        {route.isFavorite ? (
-                          <IconStarFilled size={19} className="text-burnt-orange" />
-                        ) : (
-                          <IconStar size={19} stroke={2} className="text-[#C9B58C]" />
-                        )}
+                        <Stamp kind={stamps[index]} on={route.isFavorite} />
                       </button>
                     </div>
                   )}
-                  <p className="mt-0.5 text-[13px] text-[#6B4E3D]">
+                  <p className="mt-1 text-[13px] text-[#4d5a2b]" title={formatDate(route.createdAt)}>
                     {route.mode === 'Loop' ? 'Pętla' : 'A → B'}
-                    {route.distanceKm != null && ` · ${route.distanceKm.toFixed(1).replace('.', ',')} km`}
-                    {route.createdAt && ` · ${formatDate(route.createdAt)}`}
+                    {route.createdAt && ` · ${formatDay(route.createdAt)}`}
+                    {route.isPublic && (
+                      <span className="whitespace-nowrap font-semibold text-sage">
+                        {' · '}
+                        <IconLink size={13} stroke={2.4} className="inline align-[-2px]" aria-hidden="true" /> link aktywny
+                      </span>
+                    )}
                   </p>
-                  {(route.isPublic || route.tags.length > 0) && tagEditingId !== route.id && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {route.isPublic && (
-                        <span className="flex items-center gap-1 rounded-full bg-sage-soft px-2 py-0.5 text-[11px] font-bold text-[#1F5A43]">
-                          <IconLink size={11} stroke={2.6} /> link aktywny
-                        </span>
-                      )}
-                      {route.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full bg-vanilla-deep px-2 py-0.5 text-[11px] font-bold text-ink-muted"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
+                  {route.tags.length > 0 && tagEditingId !== route.id && (
+                    <p className="break-words text-[13px] text-[#4d5a2b]">{route.tags.join(', ')}</p>
                   )}
                   {tagEditingId === route.id && (
                     <div className="mt-2 flex gap-1.5">
@@ -631,21 +630,63 @@ function SavedRoutes({
                         onChange={(event) => setTagValue(event.target.value)}
                         placeholder="tagi po przecinku"
                         aria-label="Tagi trasy"
-                        className="h-10 min-w-0 flex-1 rounded-xl border border-[#EFE0BC] bg-vanilla px-3 text-[16px] outline-none focus:border-burnt-orange"
+                        className="h-11 min-w-0 flex-1 rounded-xl border border-sand bg-vanilla px-3 text-[16px] outline-none focus:border-sage"
                       />
                       <button
                         type="button"
                         onClick={() => handleTagsSave(route.id)}
                         disabled={Boolean(changingId)}
-                        className="press h-10 rounded-full bg-ink px-3 text-sm font-bold text-white disabled:opacity-60"
+                        className="press h-11 rounded-full bg-ink px-3 text-sm font-bold text-vanilla disabled:opacity-60"
                       >
                         {changingId === route.id ? 'Zapisywanie…' : 'Zapisz'}
                       </button>
                     </div>
                   )}
                   {needsNavRefresh && (
-                    <p className="mt-1.5 text-xs text-[#8A5A12]">Starsza trasa — przy starcie odświeżymy nawigację.</p>
+                    <p className="mt-1 text-xs text-[#7d4312]">Starsza trasa — przy starcie odświeżymy nawigację.</p>
                   )}
+
+                  <div className="mt-auto flex items-center gap-1 pt-2.5">
+                    {onRideRoute && (
+                      <button
+                        type="button"
+                        onClick={() => handleRouteAction(route, onRideRoute)}
+                        disabled={isPreparingRide || Boolean(routeActionId)}
+                        className="tap press flex h-10 items-center justify-center gap-1.5 rounded-full bg-leaf px-4 text-sm font-bold text-ink hover:bg-[#a9c65c] disabled:opacity-60"
+                      >
+                        <IconPlayerPlayFilled size={13} />
+                        {isPreparingRide || routeActionId === route.id ? 'Przygotowanie…' : 'Jedź'}
+                      </button>
+                    )}
+                    {!detailMode && (
+                      <button
+                        type="button"
+                        onClick={() => handleRouteAction(route, onLoadRoute)}
+                        disabled={Boolean(routeActionId)}
+                        className={`tap press flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold hover:bg-ink/5 ${
+                          activeRouteId === route.id ? 'text-sage' : 'text-ink'
+                        }`}
+                      >
+                        {activeRouteId === route.id ? (
+                          <IconCheck size={16} stroke={2.6} />
+                        ) : (
+                          <IconMap size={16} stroke={2.2} />
+                        )}
+                        {activeRouteId === route.id ? 'Na mapie' : 'Pokaż'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setMenuOpenId((current) => (current === route.id ? null : route.id))}
+                      aria-expanded={menuOpen}
+                      aria-label="Więcej opcji"
+                      className={`tap press ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                        menuOpen ? 'bg-ink text-vanilla' : 'text-ink hover:bg-ink/5'
+                      }`}
+                    >
+                      <IconDots size={18} stroke={2.4} />
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -660,52 +701,8 @@ function SavedRoutes({
                 </p>
               )}
 
-              <div className="mt-3 flex gap-2">
-                {onRideRoute && (
-                  <button
-                    type="button"
-                    onClick={() => handleRouteAction(route, onRideRoute)}
-                    disabled={isPreparingRide || Boolean(routeActionId)}
-                    className="press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-burnt-orange text-sm font-bold text-ink disabled:opacity-60"
-                  >
-                    <IconPlayerPlayFilled size={14} />
-                    {isPreparingRide || routeActionId === route.id ? 'Przygotowanie…' : 'Jedź'}
-                  </button>
-                )}
-                {!detailMode && (
-                  <button
-                    type="button"
-                    onClick={() => handleRouteAction(route, onLoadRoute)}
-                    disabled={Boolean(routeActionId)}
-                    className={`press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-bold ${
-                      activeRouteId === route.id
-                        ? 'bg-sage-soft text-[#1F5A43]'
-                        : 'border-[1.5px] border-ink/15 text-ink'
-                    }`}
-                  >
-                    {activeRouteId === route.id ? (
-                      <IconCheck size={16} stroke={2.6} />
-                    ) : (
-                      <IconMap size={16} stroke={2.2} />
-                    )}
-                    {activeRouteId === route.id ? 'Na mapie' : 'Pokaż'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setMenuOpenId((current) => (current === route.id ? null : route.id))}
-                  aria-expanded={menuOpen}
-                  aria-label="Więcej opcji"
-                  className={`press grid h-10 w-10 shrink-0 place-items-center rounded-full ${
-                    menuOpen ? 'bg-ink text-white' : 'border-[1.5px] border-ink/15 text-ink'
-                  }`}
-                >
-                  <IconDots size={18} stroke={2.4} />
-                </button>
-              </div>
-
               {menuOpen && (
-                <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-[#F1E6CC] pt-2.5">
+                <div className="mt-2.5 grid grid-cols-2 gap-1.5 border-t border-sand/70 pt-2.5">
                   {onOpenOnPhone && (
                     <MenuButton
                       icon={IconDeviceMobile}
@@ -752,7 +749,7 @@ function SavedRoutes({
             disabled={page === 0 || isLoading}
             onClick={() => setPage((current) => Math.max(0, current - 1))}
             aria-label="Poprzednia strona"
-            className="press grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-ink/15 text-ink disabled:opacity-35"
+            className="tap press grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-ink/15 text-ink disabled:opacity-35"
           >
             <IconChevronLeft size={18} stroke={2.4} />
           </button>
@@ -764,7 +761,7 @@ function SavedRoutes({
             disabled={page + 1 >= totalPages || isLoading}
             onClick={() => setPage((current) => current + 1)}
             aria-label="Następna strona"
-            className="press grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-ink/15 text-ink disabled:opacity-35"
+            className="tap press grid h-10 w-10 place-items-center rounded-full border-[1.5px] border-ink/15 text-ink disabled:opacity-35"
           >
             <IconChevronRight size={18} stroke={2.4} />
           </button>

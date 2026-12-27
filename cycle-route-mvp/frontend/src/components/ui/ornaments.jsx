@@ -125,7 +125,7 @@ export function CornerBushes() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[31] hidden overflow-hidden md:block">
       <Bush kind="trawa" delay={420} className="bottom-[-34px] left-[74px] w-[104px] min-[1800px]:left-[140px] min-[1800px]:w-[116px]" />
-      <Bush kind="jagody" delay={250} className="bottom-[-22px] left-[-66px] w-[172px] min-[1800px]:left-[-84px] min-[1800px]:w-[264px]" />
+      <Bush kind="jagody" delay={250} className="bottom-[-22px] left-[-66px] w-[172px] min-[1800px]:left-[-106px] min-[1800px]:w-[264px]" />
       <Bush kind="kwiat" delay={470} className="bottom-[-30px] right-[70px] w-[96px] min-[1800px]:right-[132px] min-[1800px]:w-[112px]" />
       <Bush kind="jalowiec" delay={320} className="bottom-[-18px] right-[-82px] w-[176px] min-[1800px]:right-[-104px] min-[1800px]:w-[272px]" />
     </div>

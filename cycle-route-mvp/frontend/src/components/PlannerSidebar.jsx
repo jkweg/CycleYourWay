@@ -67,7 +67,7 @@ function MobilePlannerNav({
 
   return (
     <nav
-      className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-burnt-orange/15 bg-[#FFF8E8]/95 px-1.5 py-2 backdrop-blur md:hidden"
+      className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-sage/15 bg-[#fffdf1]/95 px-1.5 py-2 backdrop-blur md:hidden"
       style={{ paddingTop: 'max(0.5rem, var(--safe-area-inset-top,env(safe-area-inset-top)))' }}
       aria-label="Nawigacja planera"
     >
@@ -78,9 +78,9 @@ function MobilePlannerNav({
             key={item.id}
             type="button"
             onClick={item.onClick}
-            className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-burnt-orange/40 ${
+            className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10px] leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40 ${
               item.active
-                ? 'bg-white font-bold text-burnt-orange shadow-sm ring-1 ring-burnt-orange/15'
+                ? 'bg-cream font-bold text-burnt-orange shadow-sm ring-1 ring-sage/15'
                 : 'font-medium text-stone-600 hover:bg-vanilla'
             }`}
             aria-current={item.active ? 'page' : undefined}
@@ -117,7 +117,7 @@ function PlannerSidebar({
       label: isNativePlatform() ? 'Planer' : 'Strona główna',
       onClick: onGoHome,
       active: false,
-      icon: <IconHome className="h-5 w-5 shrink-0 text-[#FC6C26]" stroke={1.75} />,
+      icon: <IconHome className="h-5 w-5 shrink-0 text-stone-500" stroke={1.75} />,
     },
     {
       label: 'Trasa A → B',
@@ -127,7 +127,7 @@ function PlannerSidebar({
         <IconRoute
           className={`h-5 w-5 shrink-0 ${
             plannerPanel === 'plan' && routeMode === 'AtoB'
-              ? 'text-[#FC6C26]'
+              ? 'text-wine'
               : 'text-stone-500'
           }`}
           stroke={1.75}
@@ -142,7 +142,7 @@ function PlannerSidebar({
         <IconMapRoute
           className={`h-5 w-5 shrink-0 ${
             plannerPanel === 'plan' && routeMode === 'Loop'
-              ? 'text-[#FC6C26]'
+              ? 'text-wine'
               : 'text-stone-500'
           }`}
           stroke={1.75}
@@ -155,7 +155,7 @@ function PlannerSidebar({
       active: savedActive,
       icon: (
         <IconBookmark
-          className={`h-5 w-5 shrink-0 ${savedActive ? 'text-[#FC6C26]' : 'text-[#7a6248]'}`}
+          className={`h-5 w-5 shrink-0 ${savedActive ? 'text-wine' : 'text-[#4d5a2b]'}`}
           stroke={1.75}
         />
       ),
@@ -173,21 +173,21 @@ function PlannerSidebar({
         plannerPanel={plannerPanel}
       />
       <Sidebar open={open} setOpen={setOpen}>
-        <SidebarBody>
+        <SidebarBody className="pb-16">
           <div className="flex flex-1 flex-col overflow-hidden">
             <SidebarLogo open={open} />
-            <div className="mt-8 flex flex-col gap-1">
+            <div className="mt-7 flex flex-col">
               {navLinks.map((link) => (
                 <SidebarLink key={link.label} link={link} />
               ))}
             </div>
           </div>
 
-          <div className="border-t border-[#f0d4b8] pt-4">
+          <div className="border-t border-[#e6dfb4] pt-4">
             {isAuthenticated ? (
               <>
                 <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FC6C26] text-xs font-semibold text-white">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-wine text-xs font-semibold text-vanilla">
                     {(userEmail?.[0] || 'U').toUpperCase()}
                   </span>
                   <span
@@ -214,7 +214,7 @@ function PlannerSidebar({
                 link={{
                   label: 'Zaloguj się',
                   onClick: onOpenAuth,
-                  icon: <IconUser className="h-5 w-5 shrink-0 text-[#FC6C26]" stroke={1.75} />,
+                  icon: <IconUser className="h-5 w-5 shrink-0 text-wine" stroke={1.75} />,
                 }}
               />
             )}

@@ -443,6 +443,20 @@ h2 {
   transform: scale(0.97);
 }
 
+/* Keeps a small control small, but gives fingers at least 44 x 44 px. */
+@layer components {
+  .tap { position: relative; }
+  .tap::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* Paper grain over a section (decorative, no pointer events). */
 /* Give the element a position (relative, fixed…) yourself. */
 .cyw-grain {
@@ -634,6 +648,17 @@ h2 {
 .leaflet-touch .leaflet-bar.leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 .leaflet-bar.leaflet-control-zoom a:hover { background: #e6edcd; }
 .cyw-pin { filter: drop-shadow(0 3px 3px rgba(40, 54, 24, 0.35)); }
+/* Leaflet positions the marker itself, so the 44 px touch area is a pseudo-element. */
+.cyw-pin::after,
+.cyw-via-marker::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
 
 /* Bushes in the corners and small dots on the green page background. */
 @media (min-width: 768px) {
