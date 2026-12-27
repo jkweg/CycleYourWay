@@ -21,6 +21,8 @@ function LocationPermissionGate({ open, onReady, onCancel }: LocationPermissionG
   const [busy, setBusy] = useState(false)
   const [needsAsk, setNeedsAsk] = useState(false)
   const onReadyRef = useRef(onReady)
+  // Closing the sheet bumps the number, so a late GPS answer to an older request is ignored.
+  const attemptRef = useRef(0)
 
   useEffect(() => {
     onReadyRef.current = onReady
@@ -36,20 +38,28 @@ function LocationPermissionGate({ open, onReady, onCancel }: LocationPermissionG
     })
     return () => {
       cancelled = true
+      attemptRef.current += 1
     }
   }, [open])
 
-  if (!open && needsAsk) setNeedsAsk(false)
+  if (!open && needsAsk) {
+    setNeedsAsk(false)
+    setBusy(false)
+    setError('')
+  }
 
   const request = async () => {
+    const attempt = ++attemptRef.current
     setBusy(true)
     setError('')
     try {
       await getCurrentPosition({ timeout: 20000 })
+      if (attempt !== attemptRef.current) return
       onReady?.()
       setBusy(false)
       setError('')
     } catch (err) {
+      if (attempt !== attemptRef.current) return
       const message = err instanceof Error ? err.message : undefined
       setError(
         message ||
@@ -60,6 +70,7 @@ function LocationPermissionGate({ open, onReady, onCancel }: LocationPermissionG
   }
 
   const handleCancel = () => {
+    attemptRef.current += 1
     setError('')
     setBusy(false)
     onCancel?.()

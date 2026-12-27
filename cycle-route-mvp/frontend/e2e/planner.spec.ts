@@ -97,6 +97,119 @@ test('koniec jazdy w trakcie przybliżania mapy nie zgłasza błędu', async ({ 
   await page.waitForTimeout(400)
 })
 
+// GPS odpowiada dopiero, gdy test zwolni wybraną prośbę.
+async function holdGps(page: Page) {
+  await page.evaluate(() => {
+    const requests: unknown[] = []
+    const getCurrentPosition = (resolve: unknown, reject: unknown) => requests.push({ resolve, reject })
+    const value = { getCurrentPosition, watchPosition: () => 1, clearWatch: () => undefined }
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value })
+    Object.assign(window, { gpsRequests: requests })
+  })
+  type Requests = { resolve: (position: unknown) => void; reject: (error: unknown) => void }[]
+  const requests = () => page.evaluate(() => (window as unknown as { gpsRequests: Requests }).gpsRequests.length)
+  const answer = (index: number, coords: object | null) => page.evaluate(async ({ index, coords }) => {
+    const request = (window as unknown as { gpsRequests: Requests }).gpsRequests[index]
+    if (coords) request.resolve({ coords, timestamp: Date.now() })
+    else request.reject({ code: 2, message: '' })
+    // Czas na reakcję aplikacji, zanim test sprawdzi, że nic się nie stało.
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }, { index, coords })
+  return { requests, answer, here: { latitude: start.lat, longitude: start.lng, accuracy: 5 } }
+}
+
+const locationDialog = (page: Page) => page.getByRole('dialog', { name: 'Potrzebujemy GPS do nawigacji' })
+const allow = (page: Page) => locationDialog(page).getByRole('button', { name: 'Zezwól na lokalizację' })
+const checking = (page: Page) => locationDialog(page).getByRole('button', { name: 'Sprawdzam…' })
+
+test('spóźniona zgoda na lokalizację po Escape nie uruchamia jazdy', async ({ page, isMobile }) => {
+  await planRoute(page, isMobile)
+  const gps = await holdGps(page)
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await expect(checking(page)).toBeDisabled()
+  await locationDialog(page).getByRole('button', { name: 'Anuluj' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(locationDialog(page)).toHaveCount(0)
+
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await expect(allow(page)).toBeEnabled()
+  await gps.answer(0, gps.here)
+  await expect(allow(page)).toBeEnabled()
+  await expect(button(page, 'Zakończ nawigację')).toHaveCount(0)
+
+  await allow(page).click()
+  await gps.answer(1, gps.here)
+  await expect(button(page, 'Zakończ nawigację')).toBeVisible()
+})
+
+test('spóźniony błąd lokalizacji nie zmienia nowego okna', async ({ page, isMobile }) => {
+  await planRoute(page, isMobile)
+  const gps = await holdGps(page)
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await locationDialog(page).getByRole('button', { name: 'Anuluj' }).click()
+  await expect(locationDialog(page)).toHaveCount(0)
+
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await gps.answer(0, null)
+  await expect(checking(page)).toBeDisabled()
+  await expect(locationDialog(page).getByText(/Nie udało się uzyskać lokalizacji/)).toHaveCount(0)
+
+  await gps.answer(1, null)
+  await expect(locationDialog(page).getByText(/Nie udało się uzyskać lokalizacji/)).toBeVisible()
+  await expect(allow(page)).toBeEnabled()
+})
+
+test('spóźniona zgoda po zamknięciu okna nie zmienia startu', async ({ page, isMobile }) => {
+  if (isMobile) await button(page, /^Z A do B/).click()
+  const placeholder = isMobile ? 'Skąd startujesz?' : 'Adres lub miejsce startu'
+  await chooseAddress(page, placeholder, 'Zakopane')
+  const field = page.getByPlaceholder(placeholder)
+  const address = await field.inputValue()
+  const gps = await holdGps(page)
+  await button(page, 'Użyj mojej lokalizacji').click()
+  await allow(page).click()
+  await expect(checking(page)).toBeDisabled()
+  await locationDialog(page).getByRole('button', { name: 'Zamknij' }).click()
+  await expect(locationDialog(page)).toHaveCount(0)
+  await gps.answer(0, gps.here)
+  expect(await gps.requests()).toBe(1)
+  await expect(field).toHaveValue(address)
+
+  await button(page, 'Użyj mojej lokalizacji').click()
+  await allow(page).click()
+  await gps.answer(1, gps.here)
+  expect(await gps.requests()).toBe(3)
+  await gps.answer(2, gps.here)
+  await expect(field).toHaveValue('Moja lokalizacja')
+})
+
+test('szybki start przy ograniczonych animacjach nie przesuwa treści', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => localStorage.removeItem('cyw_planner_onboarding_done'))
+  await page.goto('/')
+  await page.getByText('Zaplanuj trasę', { exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Ustaw start')).toBeVisible()
+  await page.evaluate(() => {
+    const shifts = new Set<number>()
+    Object.assign(window, { shifts })
+    const measure = () => {
+      document.querySelectorAll('[role="dialog"] h2 span, [role="dialog"] .absolute.inset-0').forEach(element => {
+        shifts.add(new DOMMatrix(getComputedStyle(element).transform).m41)
+      })
+      requestAnimationFrame(measure)
+    }
+    measure()
+  })
+  await dialog.getByRole('button', { name: 'Dalej' }).click()
+  await expect(dialog.getByText('Wybierz trasę')).toBeVisible()
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => [...(window as unknown as { shifts: Set<number> }).shifts])).toEqual([0])
+})
+
 test('logowanie przełącza się na rejestrację i reset hasła, a Escape je zamyka', async ({ page }) => {
   await button(page, 'Zaloguj się').first().click()
   const dialog = page.getByRole('dialog')

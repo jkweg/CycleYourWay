@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { IconBookmark, IconMapPin, IconRepeat } from '@tabler/icons-react'
 import { markPlannerOnboardingDone } from '../lib/plannerOnboarding'
 import Sheet from './ui/Sheet'
@@ -27,6 +27,8 @@ const HEADER = { color: '#f3cf98', sticker: 'kask' }
 
 function PlannerOnboarding({ isOpen, onClose }) {
   const [step, setStep] = useState(0)
+  const reduceMotion = useReducedMotion()
+  const shift = (px) => ({ transform: `translateX(${reduceMotion ? 0 : px}px)` })
   const isLast = step === STEPS.length - 1
   const current = STEPS[step]
   const Icon = current.icon
@@ -46,7 +48,7 @@ function PlannerOnboarding({ isOpen, onClose }) {
         <motion.span
           key={step}
           className="block"
-          initial={step === 0 ? false : { opacity: 0, transform: 'translateX(24px)' }}
+          initial={step === 0 ? false : { opacity: 0, ...shift(24) }}
           animate={{ opacity: 1, transform: 'translateX(0px)' }}
           transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
         >
@@ -70,9 +72,9 @@ function PlannerOnboarding({ isOpen, onClose }) {
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={step}
-            initial={{ opacity: 0, filter: 'blur(6px)', transform: 'translateX(24px)' }}
+            initial={{ opacity: 0, filter: 'blur(6px)', ...shift(24) }}
             animate={{ opacity: 1, filter: 'blur(0px)', transform: 'translateX(0px)' }}
-            exit={{ opacity: 0, filter: 'blur(6px)', transform: 'translateX(-24px)' }}
+            exit={{ opacity: 0, filter: 'blur(6px)', ...shift(-24) }}
             transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
             className="absolute inset-0 flex items-start gap-4 pt-2"
           >
