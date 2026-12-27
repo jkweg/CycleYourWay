@@ -5,10 +5,10 @@ const REAR_SPOKES = 'M26 31V69M7 50H45M12.6 36.6L39.4 63.4M39.4 36.6L12.6 63.4'
 const FRONT_SPOKES = 'M94 31V69M75 50H113M80.6 36.6L107.4 63.4M107.4 36.6L80.6 63.4'
 
 export function BikeShapes({
-  tire = '#2A1A12',
-  spoke = 'rgba(42,26,18,0.45)',
-  frame = '#FC6C26',
-  hub = '#FFF4D6',
+  tire = '#283618',
+  spoke = 'rgba(40,54,24,0.45)',
+  frame = '#ee5a36',
+  hub = '#fefae0',
   weight = 1,
   spinning = false,
 }) {
@@ -42,11 +42,11 @@ export function BikeShapes({
   )
 }
 
-export function BrandMark({ size = 28, color = '#E05518', className = undefined }) {
+export function BrandMark({ size = 28, color = '#731414', className = undefined }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" className={className}>
-      <circle cx="14" cy="14" r="13" fill="none" stroke={color} strokeWidth="2" />
-      <path d="M7 17 C 11 9 17 21 21 11" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="14" cy="14" r="14" fill={color} />
+      <path d="M7 17 C 11 9 17 21 21 11" fill="none" stroke="#fefae0" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   )
 }

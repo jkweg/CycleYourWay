@@ -26,7 +26,7 @@ async function planRoute(page: Page, mobile: boolean) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Zaplanuj trasę', { exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Pomiń' }).click()
 })
 
@@ -96,3 +96,182 @@ test('koniec jazdy w trakcie przybliżania mapy nie zgłasza błędu', async ({ 
   // Błąd pojawiłby się po czasie animacji; sprawdza to mocks.ts.
   await page.waitForTimeout(400)
 })
+
+// GPS odpowiada dopiero, gdy test zwolni wybraną prośbę.
+async function holdGps(page: Page) {
+  await page.evaluate(() => {
+    const requests: unknown[] = []
+    const getCurrentPosition = (resolve: unknown, reject: unknown) => requests.push({ resolve, reject })
+    const value = { getCurrentPosition, watchPosition: () => 1, clearWatch: () => undefined }
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value })
+    Object.assign(window, { gpsRequests: requests })
+  })
+  type Requests = { resolve: (position: unknown) => void; reject: (error: unknown) => void }[]
+  const requests = () => page.evaluate(() => (window as unknown as { gpsRequests: Requests }).gpsRequests.length)
+  const answer = (index: number, coords: object | null) => page.evaluate(async ({ index, coords }) => {
+    const request = (window as unknown as { gpsRequests: Requests }).gpsRequests[index]
+    if (coords) request.resolve({ coords, timestamp: Date.now() })
+    else request.reject({ code: 2, message: '' })
+    // Czas na reakcję aplikacji, zanim test sprawdzi, że nic się nie stało.
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }, { index, coords })
+  return { requests, answer, here: { latitude: start.lat, longitude: start.lng, accuracy: 5 } }
+}
+
+const locationDialog = (page: Page) => page.getByRole('dialog', { name: 'Potrzebujemy GPS do nawigacji' })
+const allow = (page: Page) => locationDialog(page).getByRole('button', { name: 'Zezwól na lokalizację' })
+const checking = (page: Page) => locationDialog(page).getByRole('button', { name: 'Sprawdzam…' })
+
+test('spóźniona zgoda na lokalizację po Escape nie uruchamia jazdy', async ({ page, isMobile }) => {
+  await planRoute(page, isMobile)
+  const gps = await holdGps(page)
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await expect(checking(page)).toBeDisabled()
+  await locationDialog(page).getByRole('button', { name: 'Anuluj' }).focus()
+  await page.keyboard.press('Escape')
+  await expect(locationDialog(page)).toHaveCount(0)
+
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await expect(allow(page)).toBeEnabled()
+  await gps.answer(0, gps.here)
+  await expect(allow(page)).toBeEnabled()
+  await expect(button(page, 'Zakończ nawigację')).toHaveCount(0)
+
+  await allow(page).click()
+  await gps.answer(1, gps.here)
+  await expect(button(page, 'Zakończ nawigację')).toBeVisible()
+})
+
+test('spóźniony błąd lokalizacji nie zmienia nowego okna', async ({ page, isMobile }) => {
+  await planRoute(page, isMobile)
+  const gps = await holdGps(page)
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await locationDialog(page).getByRole('button', { name: 'Anuluj' }).click()
+  await expect(locationDialog(page)).toHaveCount(0)
+
+  await button(page, isMobile ? 'Jedź' : 'Nawiguj').click()
+  await allow(page).click()
+  await gps.answer(0, null)
+  await expect(checking(page)).toBeDisabled()
+  await expect(locationDialog(page).getByText(/Nie udało się uzyskać lokalizacji/)).toHaveCount(0)
+
+  await gps.answer(1, null)
+  await expect(locationDialog(page).getByText(/Nie udało się uzyskać lokalizacji/)).toBeVisible()
+  await expect(allow(page)).toBeEnabled()
+})
+
+test('spóźniona zgoda po zamknięciu okna nie zmienia startu', async ({ page, isMobile }) => {
+  if (isMobile) await button(page, /^Z A do B/).click()
+  const placeholder = isMobile ? 'Skąd startujesz?' : 'Adres lub miejsce startu'
+  await chooseAddress(page, placeholder, 'Zakopane')
+  const field = page.getByPlaceholder(placeholder)
+  const address = await field.inputValue()
+  const gps = await holdGps(page)
+  await button(page, 'Użyj mojej lokalizacji').click()
+  await allow(page).click()
+  await expect(checking(page)).toBeDisabled()
+  await locationDialog(page).getByRole('button', { name: 'Zamknij' }).click()
+  await expect(locationDialog(page)).toHaveCount(0)
+  await gps.answer(0, gps.here)
+  expect(await gps.requests()).toBe(1)
+  await expect(field).toHaveValue(address)
+
+  await button(page, 'Użyj mojej lokalizacji').click()
+  await allow(page).click()
+  await gps.answer(1, gps.here)
+  expect(await gps.requests()).toBe(3)
+  await gps.answer(2, gps.here)
+  await expect(field).toHaveValue('Moja lokalizacja')
+})
+
+test('szybki start przy ograniczonych animacjach nie przesuwa treści', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => localStorage.removeItem('cyw_planner_onboarding_done'))
+  await page.goto('/')
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('Ustaw start')).toBeVisible()
+  await page.evaluate(() => {
+    const shifts = new Set<number>()
+    Object.assign(window, { shifts })
+    const measure = () => {
+      document.querySelectorAll('[role="dialog"] h2 span, [role="dialog"] .absolute.inset-0').forEach(element => {
+        shifts.add(new DOMMatrix(getComputedStyle(element).transform).m41)
+      })
+      requestAnimationFrame(measure)
+    }
+    measure()
+  })
+  await dialog.getByRole('button', { name: 'Dalej' }).click()
+  await expect(dialog.getByText('Wybierz trasę')).toBeVisible()
+  await page.waitForTimeout(400)
+  expect(await page.evaluate(() => [...(window as unknown as { shifts: Set<number> }).shifts])).toEqual([0])
+})
+
+test('logowanie przełącza się na rejestrację i reset hasła, a Escape je zamyka', async ({ page }) => {
+  await button(page, 'Zaloguj się').first().click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Witaj z powrotem' })).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Rejestracja' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Załóż konto' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Utwórz konto' })).toBeVisible()
+  await dialog.getByRole('tab', { name: 'Logowanie' }).click()
+  await dialog.getByRole('button', { name: 'Nie pamiętam hasła' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Reset hasła' })).toBeVisible()
+  await expect(dialog.getByLabel('Hasło')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Wróć do logowania' }).click()
+  await dialog.getByLabel('E-mail').focus()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
+const userId = '00000000-0000-4000-8000-000000000001'
+const ride = {
+  id: 'ride-1', route_name: 'Pętla przez Chochołów', mode: 'Loop', distance_meters: 42310,
+  duration_seconds: 9120, avg_speed_kmh: 16.7, completed_at: '2026-12-20T14:10:00Z',
+}
+const accounts = [
+  {
+    name: 'z jazdami',
+    stats: { routes: 7, favoriteRoutes: 3, rides: 12, rideDistanceMeters: 12345600, rideDurationSeconds: 104700 },
+    rides: [ride],
+    texts: [/12\s345,6\s*km/, /29\s*h\s*5\s*min/, 'Pętla przez Chochołów'],
+  },
+  {
+    name: 'bez jazd',
+    stats: { routes: 0, favoriteRoutes: 0, rides: 0, rideDistanceMeters: 0, rideDurationSeconds: 0 },
+    rides: [],
+    texts: [/0,0\s*km/, /0\s*min/, 'Po zakończeniu nawigacji jazdy pojawią się tutaj.'],
+  },
+]
+
+for (const account of accounts) {
+  test(`konto ${account.name} pokazuje statystyki`, async ({ page, isMobile }) => {
+    await page.route('https://supabase.invalid/**', route => {
+      const { pathname } = new URL(route.request().url())
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204 })
+      if (pathname === '/rest/v1/rpc/get_own_account_stats') return route.fulfill({ json: account.stats })
+      if (pathname === '/rest/v1/rides') return route.fulfill({ json: account.rides })
+      if (pathname === '/rest/v1/saved_routes') return route.fulfill({ json: [] })
+      if (pathname === '/rest/v1/profiles') return route.fulfill({ json: [{ display_name: 'Kasia' }] })
+      return route.fallback()
+    })
+    await page.evaluate(id => {
+      const user = { id, aud: 'authenticated', role: 'authenticated', email: 'przyklad@example.com' }
+      const session = { access_token: 'x.y.z', refresh_token: 'x', token_type: 'bearer', expires_in: 3e7, expires_at: 4102444800, user }
+      localStorage.setItem('sb-supabase-auth-token', JSON.stringify(session))
+    }, userId)
+    await page.goto('/')
+    if (isMobile) await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
+    await page.getByRole('button', { name: isMobile ? 'Profil' : /Moje konto/ }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Kasia' })
+    const stats = dialog.getByRole('region', { name: 'Twoje statystyki' })
+    const [distanceText, timeText, rideText] = account.texts
+    await expect(stats).toContainText(distanceText)
+    await expect(stats).toContainText(timeText)
+    await expect(stats).toContainText(`Jazdy${account.stats.rides}`)
+    await expect(dialog.getByText(rideText)).toBeVisible()
+  })
+}

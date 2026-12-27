@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brand mark for the Android 12+ splash: same size and colours as the mark in NativeIntro.jsx. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group android:translateX="86" android:translateY="86">
+        <path
+            android:pathData="M8,58a50,50 0,1 1,100 0a50,50 0,1 1,-100 0"
+            android:strokeColor="#EE5A36"
+            android:strokeWidth="8" />
+        <path
+            android:pathData="M31,72C45,44 69,86 85,48"
+            android:strokeColor="#FEFAE0"
+            android:strokeWidth="8"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

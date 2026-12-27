@@ -48,7 +48,7 @@ npx cap open android  # albo: cd android && ./gradlew assembleDebug
 
 - Tryb `android` (`.env.android`, w repo): produkcyjne `VITE_API_URL` i `VITE_APP_ORIGIN`. Supabase z `.env.local`, klucz MapTiler w `.env.android.local` (git-ignored). Zwykłe `npm run build` z `.env.local` wskazuje `localhost` — nie nadaje się do APK.
 - Gradle 8.14 wymaga **JDK 17 lub 21**. JBR z najnowszego Android Studio to Java 25 („Unsupported class file major version 69”). W Android Studio: Settings → Build Tools → Gradle → Gradle JDK → JDK 21; z wiersza poleceń ustaw `JAVA_HOME` na JDK 21.
-- Ikona i splash: `node scripts/generate-app-assets.mjs` (logo marki na atramencie, źródła w `assets/`), potem `npx capacitor-assets generate --android --iconBackgroundColor "#2A1A12" --splashBackgroundColor "#2A1A12"` (cofnij kosmetyczne zmiany generatora w `AndroidManifest.xml`).
+- Ikona i splash: `node scripts/generate-app-assets.mjs` (logo marki: ikona na dawnym brązie, splash na ciemnej zieleni, źródła w `assets/`), potem `npx capacitor-assets generate --android --iconBackgroundColor "#2A1A12" --splashBackgroundColor "#283618"` (cofnij kosmetyczne zmiany generatora w `AndroidManifest.xml`).
 
 ### Wersjonowanie
 
@@ -86,7 +86,7 @@ Aplikacja nasłuchuje `appUrlOpen` i ustawia `pendingRideId` / `pendingShareId`.
 
 - Przycisk/gest wstecz (`lib/backButton.js`): zamyka najwyższe okno lub panel (dokumenty, uprawnienia, logowanie, zapis, profil, samouczek, menu, zapisane trasy); gdy nic nie jest otwarte — aplikacja idzie w tło (jazda się nie przerywa).
 - Paski systemowe: Capacitor 8 `SystemBars` (`insetsHandling: css`) wstrzykuje `--safe-area-inset-*`; CSS używa `var(--safe-area-inset-*, env(...))`. Ikony pasków jasne na ciemnym intro i w nawigacji, ciemne na waniliowej aplikacji (`lib/systemBars.ts`).
-- Splash: atramentowe tło `#2A1A12` z logo (Android 12+: `windowSplashScreenBackground`), potem pierwsze uruchomienie pokazuje intro z rowerem, kolejne — od razu planer.
+- Splash: ciemnozielone tło `#283618` z logo (Android 12+: `windowSplashScreenBackground` i `drawable/splash_icon.xml`), potem pierwsze uruchomienie pokazuje intro z rowerem, kolejne — od razu planer. Ekran startowy znika, gdy strona wypełni cały ekran (`lib/nativeStart.ts`), najpóźniej po 10 s. Chowa go `StartScreenPlugin.java` na wątku ekranu: `SplashScreen.hide()` wywołane z JS działa na innym wątku i czasem zamykało aplikację. Gdy aplikacja nie ruszy, `index.html` pokazuje komunikat z przyciskiem „Spróbuj ponownie”.
 
 ## Mapa
 

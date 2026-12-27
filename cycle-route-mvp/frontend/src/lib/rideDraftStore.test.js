@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   RIDE_DRAFT_RETENTION_DAYS,
   canRestoreRideDraft,
   createRideSessionId,
+  forgetOldEndedRides,
+  hasRideEnded,
   isRideDraftExpired,
+  markRideEnded,
   pickRideDraft,
   rideDraftExpiresAt,
+  rideDraftSavedAt,
 } from './rideDraftStore'
 
 describe('ride draft identity boundaries', () => {
@@ -52,6 +56,47 @@ describe('ride draft retention', () => {
   })
 })
 
+describe('marks of ended rides', () => {
+  const day = 24 * 60 * 60 * 1000
+  const now = Date.parse('2026-10-07T12:00:00Z')
+  afterEach(() => vi.unstubAllGlobals())
+
+  function stubStorage(items = {}) {
+    const hidden = (value) => ({ value, enumerable: false })
+    const localStorage = Object.defineProperties({ ...items }, {
+      getItem: hidden((key) => localStorage[key] ?? null),
+      setItem: hidden((key, value) => { localStorage[key] = value }),
+      removeItem: hidden((key) => { delete localStorage[key] }),
+    })
+    vi.stubGlobal('window', { localStorage })
+    return localStorage
+  }
+
+  it('remembers only the ride id and the time', () => {
+    const storage = stubStorage()
+    expect(hasRideEnded('one')).toBe(false)
+    markRideEnded('one', now)
+    expect(hasRideEnded('one')).toBe(true)
+    expect(hasRideEnded('two')).toBe(false)
+    expect({ ...storage }).toEqual({ 'cyw:ride-ended:one': String(now) })
+  })
+
+  it('forgets marks after the retention period and leaves other data alone', () => {
+    const storage = stubStorage({ loopDistanceKm: '20', 'cyw:ride-ended:broken': 'x' })
+    markRideEnded('old', now - 30.01 * day)
+    markRideEnded('recent', now - 29 * day)
+    forgetOldEndedRides(now)
+    expect(Object.keys(storage)).toEqual(['loopDistanceKm', 'cyw:ride-ended:recent'])
+  })
+
+  it('does not fail when storage is blocked', () => {
+    vi.stubGlobal('window', { get localStorage() { throw new Error('blocked') } })
+    expect(markRideEnded('one')).toBe(false)
+    expect(() => forgetOldEndedRides()).not.toThrow()
+    expect(hasRideEnded('one')).toBe(false)
+  })
+})
+
 describe('one ride open in two tabs', () => {
   const draft = (points, status = 'active', updatedAt = 'stored') => ({
     sessionId: 'x',
@@ -84,9 +129,51 @@ describe('one ride open in two tabs', () => {
     expect(pickRideDraft(completed, longer)).toBe(longer)
   })
 
+  it('does not save over the mark of an ended ride', () => {
+    const ended = { sessionId: 'x', status: 'ended', updatedAt: 'stored' }
+    expect(pickRideDraft(ended, draft(5), { isNew: true })).toBe(null)
+    expect(pickRideDraft(ended, draft(5, 'completed'), { isNew: true })).toBe(null)
+  })
+
   it('stores a new ride and accepts drafts saved without a track', () => {
     const next = draft(1)
     expect(pickRideDraft(undefined, next, { isNew: true })).toBe(next)
     expect(pickRideDraft({ sessionId: 'x', status: 'active' }, next)).toBe(next)
+  })
+})
+
+describe('time of the last save', () => {
+  const minute = 60_000
+  const startedAt = Date.parse('2026-10-07T12:00:00Z')
+  const at = (minutes) => startedAt + minutes * minute
+  // An hour of riding with a point every 3 seconds.
+  const track = Array.from({ length: 1201 }, (_, i) => ({ t: startedAt + i * 3000 }))
+  const draft = (runtime, updatedAt = at(60)) => ({
+    updatedAt: new Date(updatedAt).toISOString(),
+    runtime: { startedAt, pausedMs: 0, track, ...runtime },
+  })
+
+  it('uses the stored time, but never one from the future', () => {
+    expect(rideDraftSavedAt(draft({ savedAt: at(70) }), at(90))).toBe(at(70))
+    expect(rideDraftSavedAt(draft({ savedAt: at(99) }), at(90))).toBe(at(90))
+  })
+
+  it('takes the last change of an older draft without it', () => {
+    expect(rideDraftSavedAt(draft(), at(90))).toBe(at(60))
+    expect(rideDraftSavedAt(draft({ track: [] }), at(90))).toBe(at(60))
+  })
+
+  it('does not count twice a break already added by a paused tab, which kept the old change time', () => {
+    // Paused at 60, last saved at 70 with the 10 minutes in `pausedMs`.
+    expect(rideDraftSavedAt(draft({ pausedMs: 10 * minute }), at(90))).toBe(at(70))
+  })
+
+  it('does not take a break between two points for riding', () => {
+    const withBreak = [{ t: at(0) }, { t: at(0) + 3000 }, { t: at(20) }, { t: at(20) + 3000 }]
+    expect(rideDraftSavedAt(draft({ track: withBreak, pausedMs: 19 * minute }, at(21)), at(90))).toBe(at(21))
+  })
+
+  it('falls back to now when nothing is known', () => {
+    expect(rideDraftSavedAt({}, at(90))).toBe(at(90))
   })
 })

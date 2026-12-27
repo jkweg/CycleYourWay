@@ -41,7 +41,7 @@ const settle = (page: Page) => page.evaluate(() => new Promise(resolve => { setT
 
 async function openPlanner(page: Page) {
   await page.goto('/')
-  await page.getByText('Zaplanuj trasę', { exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Pomiń' }).click()
 }
 
@@ -371,7 +371,7 @@ test.describe('zapis trasy', () => {
 
   const chosen = (page: Page, isMobile: boolean) => isMobile
     ? page.getByRole('radio', { name: /^1[.,]8/, checked: true })
-    : page.locator('button.ring-1').filter({ hasText: 'Trasa 2' })
+    : page.getByRole('button', { name: /^Trasa 2/, pressed: true })
 
   test('spóźniony zapis nie cofa wybranego wariantu', async ({ page, isMobile }) => {
     const { opened, release } = gate()

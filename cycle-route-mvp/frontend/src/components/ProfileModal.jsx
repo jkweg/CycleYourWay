@@ -6,10 +6,12 @@ import { DISPLAY_NAME_MAX, HOME_AREA_MAX, clampText } from '../lib/dataLimits'
 import { SLOW_MESSAGE, toUserMessage } from '../lib/userMessages'
 import { useWaitedFor } from '../lib/useWaitedFor'
 import { WRITE_TIMEOUT_MS, withTimeout } from '../lib/withTimeout'
-import { IconActivity, IconDownload, IconLogout, IconRepeat, IconRoute, IconStarFilled } from '@tabler/icons-react'
+import { IconDownload, IconLogout } from '@tabler/icons-react'
 import LocalRideDrafts from './LocalRideDrafts'
 import Sheet from './ui/Sheet'
 import { Button, Card, Field, Notice, SectionTitle, Segmented, Spinner } from './ui/controls'
+import { Stamp } from './ui/ornaments'
+import { stampsFor, viewsFor } from '../lib/ornaments'
 import {
   CLIMB_PREFERENCES,
   DEFAULT_CLIMB_PREFERENCE,
@@ -59,12 +61,10 @@ function formatDate(value) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('pl-PL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  })
+  return date.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+const formatKm = (km) => km.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '0 min'
@@ -93,12 +93,24 @@ function defaultProfile(email) {
   }
 }
 
-function BigStat({ label, value, hint, small = false }) {
+/** One of three equal tiles under the distance. Values like "12 h 5 min" break between the parts. */
+function StatTile({ label, value, hint, color }) {
+  const parts = String(value).match(/[^\s]+(\s(h|min)\+?)?/g) || ['—']
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-[11px] font-bold uppercase tracking-[0.1em] text-vanilla-deep">{label}</dt>
-      <dd className={small ? 'text-xl font-bold' : 'font-serif text-[28px] font-semibold leading-none'}>{value}</dd>
-      {hint && <dd className="text-xs text-vanilla-deep">{hint}</dd>}
+    <div className="flex min-w-0 flex-col rounded-[18px] px-3 py-3 text-ink sm:px-4" style={{ background: color }}>
+      <dt className="order-2 mt-auto pt-2 text-[13px] font-bold leading-tight">{label}</dt>
+      <dd className="flex flex-wrap items-baseline gap-x-1.5 font-display text-[26px] leading-[1.1] sm:text-[32px]">
+        {parts.map((part) => {
+          const [number, unit] = part.split(' ')
+          return (
+            <span key={part} className="whitespace-nowrap">
+              {number}
+              {unit && <span className="font-sans text-[13px] font-bold normal-case tracking-normal"> {unit}</span>}
+            </span>
+          )
+        })}
+      </dd>
+      {hint && <dd className="order-3 mt-0.5 text-[12px] leading-tight">{hint}</dd>}
     </div>
   )
 }
@@ -111,32 +123,40 @@ function EmptyState({ children }) {
   )
 }
 
-function ListRow({ icon, title, meta, tags = [], favorite = false, tone = 'vanilla' }) {
+/** A lower version of the postcard from saved routes. */
+function ListRow({ view, title, distance, meta, tags = [], stamp }) {
   return (
-    <li className="flex items-center gap-3 rounded-[20px] border border-[#EFE0BC] bg-white p-3">
-      <span
-        className={`grid h-11 w-11 shrink-0 place-items-center rounded-[14px] ${
-          tone === 'sage' ? 'bg-sage-soft' : 'bg-vanilla'
-        }`}
-      >
-        {icon}
+    <li className="flex gap-3 rounded-[14px] bg-cream p-2 shadow-[0_1px_2px_rgba(40,54,24,0.16),0_10px_22px_-14px_rgba(40,54,24,0.4)]">
+      <span className="relative min-h-[60px] w-[60px] shrink-0 overflow-hidden rounded-md bg-sage-soft">
+        <img
+          src={view}
+          alt=""
+          width="216"
+          height="270"
+          loading="lazy"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5">
-          <strong className="truncate text-[15px] text-ink">{title}</strong>
-          {favorite && <IconStarFilled size={14} className="shrink-0 text-burnt-orange" aria-label="Ulubiona" />}
+      <span className="min-w-0 flex-1 self-center">
+        <strong className="line-clamp-2 text-[15px] leading-snug text-ink [overflow-wrap:anywhere]">{title}</strong>
+        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[13px] text-[#4d5a2b]">
+          {distance && (
+            <span className="whitespace-nowrap font-display text-[19px] leading-tight text-wine">
+              {distance}
+              <span className="font-sans text-[13px] font-bold normal-case tracking-normal text-ink"> km</span>
+            </span>
+          )}
+          <span>{meta.filter(Boolean).join(' · ')}</span>
         </span>
-        <span className="block truncate text-[13px] text-[#6B4E3D]">{meta.filter(Boolean).join(' · ')}</span>
-        {tags.length > 0 && (
-          <span className="mt-1.5 flex flex-wrap gap-1">
-            {tags.map((tag) => (
-              <span key={tag} className="rounded-full bg-sage-soft px-2 py-0.5 text-[11px] font-bold text-[#1F5A43]">
-                {tag}
-              </span>
-            ))}
-          </span>
-        )}
+        {tags.length > 0 && <span className="block text-[13px] text-[#4d5a2b] [overflow-wrap:anywhere]">{tags.join(', ')}</span>}
       </span>
+      {stamp != null && (
+        <span className="shrink-0 self-start">
+          <Stamp kind={stamp} on />
+          <span className="sr-only">Ulubiona</span>
+        </span>
+      )}
     </li>
   )
 }
@@ -152,8 +172,8 @@ function ChoiceGroup({ label, items, value, onChange }) {
             type="button"
             aria-pressed={value === item.id}
             onClick={() => onChange(item.id)}
-            className={`press h-10 rounded-full px-4 text-sm font-semibold ${
-              value === item.id ? 'bg-ink text-white' : 'border-[1.5px] border-sand bg-transparent text-ink'
+            className={`press h-11 rounded-full px-4 text-[15px] font-semibold ${
+              value === item.id ? 'bg-ink text-vanilla' : 'border-[1.5px] border-sand bg-transparent text-ink'
             }`}
           >
             {item.label}
@@ -176,7 +196,7 @@ function Toggle({ label, checked, onChange }) {
       />
       <span
         aria-hidden="true"
-        className="relative h-7 w-12 shrink-0 rounded-full bg-sand transition-colors duration-200 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:duration-200 after:ease-[var(--ease-out)] peer-checked:bg-sage peer-checked:after:translate-x-5 peer-focus-visible:ring-4 peer-focus-visible:ring-burnt-orange/30"
+        className="relative h-7 w-12 shrink-0 rounded-full bg-sand transition-colors duration-200 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-cream after:shadow after:transition-transform after:duration-200 after:ease-[var(--ease-out)] peer-checked:bg-sage peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#119da4]"
       />
     </label>
   )
@@ -185,6 +205,8 @@ function Toggle({ label, checked, onChange }) {
 function findLabel(items, id, fallback) {
   return items.find((item) => item.id === id)?.label || fallback
 }
+
+const HEADER = { color: '#f9cfc8', sticker: 'kubek' }
 
 function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, onOpenRideDraft }) {
   const { user, isAuthenticated, logout } = useAuth()
@@ -290,14 +312,14 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
           routes: Number(accountStats.routes || 0),
           favoriteRoutes: Number(accountStats.favoriteRoutes || 0),
           rides: Number(accountStats.rides || 0),
-          rideDistance: `${(Number(accountStats.rideDistanceMeters || 0) / 1000).toFixed(1)} km`,
+          rideDistance: formatKm(Number(accountStats.rideDistanceMeters || 0) / 1000),
           rideTime: formatDuration(Number(accountStats.rideDurationSeconds || 0)),
         }
       : {
           routes: `${routes.length}${routes.length === 8 ? '+' : ''}`,
           favoriteRoutes: `${favoriteRoutes}${routes.length === 8 ? '+' : ''}`,
           rides: ridesFailed ? '—' : `${rides.length}${rides.length === 8 ? '+' : ''}`,
-          rideDistance: ridesFailed ? '—' : `${(rideDistance / 1000).toFixed(1)} km${rides.length === 8 ? '+' : ''}`,
+          rideDistance: ridesFailed ? '—' : `${formatKm(rideDistance / 1000)}${rides.length === 8 ? '+' : ''}`,
           rideTime: ridesFailed ? '—' : `${formatDuration(rideSeconds)}${rides.length === 8 ? '+' : ''}`,
         }
   }, [accountStats, rides, ridesFailed, routes])
@@ -454,7 +476,10 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
     { value: 'privacy', label: 'Prywatność' },
   ]
   const displayName = profile.display_name || user?.email?.split('@')[0] || 'Rowerzysta'
-  const initials = displayName.slice(0, 2).toUpperCase()
+  const recentRoutes = routes.slice(0, 6)
+  const routeViews = viewsFor(recentRoutes.map((route) => route.id))
+  const routeStamps = stampsFor(recentRoutes.map((route) => route.id))
+  const rideViews = viewsFor(rides.map((ride) => ride.id))
 
   const footer =
     activeTab === 'profile' && !loadError ? (
@@ -479,6 +504,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
       title={displayName}
       description={user?.email}
       size="lg"
+      header={HEADER}
       footer={footer}
     >
       <div className="space-y-5">
@@ -490,9 +516,14 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
         {isLoading ? (
           <div className="space-y-3" aria-label="Ładowanie danych konta">
             {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
-            <div className="h-40 animate-pulse rounded-[24px] bg-vanilla-deep" />
-            <div className="h-24 animate-pulse rounded-[22px] bg-vanilla-deep" />
-            <div className="h-16 animate-pulse rounded-[22px] bg-vanilla-deep" />
+            <div className="h-24 w-3/4 animate-pulse rounded-[18px] bg-vanilla-deep" />
+            <div className="grid grid-cols-3 gap-2">
+              <div className="h-24 animate-pulse rounded-[18px] bg-vanilla-deep" />
+              <div className="h-24 animate-pulse rounded-[18px] bg-vanilla-deep" />
+              <div className="h-24 animate-pulse rounded-[18px] bg-vanilla-deep" />
+            </div>
+            <div className="h-20 animate-pulse rounded-[14px] bg-vanilla-deep" />
+            <div className="h-20 animate-pulse rounded-[14px] bg-vanilla-deep" />
           </div>
         ) : (
           <>
@@ -507,31 +538,25 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
 
             {activeTab === 'dashboard' && !loadError && (
               <div className="space-y-5">
-                <section
-                  aria-label="Twoje statystyki"
-                  className="relative overflow-hidden rounded-[24px] bg-ink p-5 text-white"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-full bg-burnt-orange font-bold text-ink">
-                      {initials}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-serif text-xl font-medium">{displayName}</p>
-                      <p className="text-sm text-vanilla-deep">
-                        {findLabel(RIDE_STYLES, profile.ride_style, 'Gravel')}
-                      </p>
+                <section aria-label="Twoje statystyki">
+                  <dl>
+                    <div>
+                      <dt className="text-[15px] font-bold text-ink">Przejechane</dt>
+                      <dd className="mt-1 whitespace-nowrap font-display text-[clamp(56px,20vw,112px)] leading-[1.05] text-wine">
+                        {stats.rideDistance}
+                        {stats.rideDistance !== '—' && <span className="font-sans text-[0.32em] font-bold normal-case text-ink"> km</span>}
+                      </dd>
                     </div>
-                  </div>
-                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-4">
-                    <BigStat label="Przejechane" value={stats.rideDistance} />
-                    <BigStat label="W siodle" value={stats.rideTime} />
-                    <BigStat label="Jazdy" value={stats.rides} small />
-                    <BigStat
-                      label="Zapisane trasy"
-                      value={stats.routes}
-                      small
-                      hint={`${stats.favoriteRoutes} ulubionych`}
-                    />
+                    <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+                      <StatTile label="W siodle" value={stats.rideTime} color="#b4e1fb" />
+                      <StatTile label="Jazdy" value={stats.rides} color="#cfe08f" />
+                      <StatTile
+                        label="Zapisane trasy"
+                        value={stats.routes}
+                        hint={`Ulubione: ${stats.favoriteRoutes}`}
+                        color="#f3cf98"
+                      />
+                    </div>
                   </dl>
                 </section>
 
@@ -541,7 +566,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                       <button
                         type="button"
                         onClick={() => setActiveTab('profile')}
-                        className="text-sm font-semibold text-rust hover:underline"
+                        className="tap press text-sm font-semibold text-rust underline underline-offset-4"
                       >
                         Edytuj
                       </button>
@@ -560,7 +585,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                     ].map((label) => (
                       <span
                         key={label}
-                        className="rounded-full border border-[#EFE0BC] bg-white px-3 py-1.5 text-sm font-semibold text-ink"
+                        className="rounded-full border border-[#e6dfb4] bg-cream px-3 py-1.5 text-sm font-semibold text-ink"
                       >
                         {label}
                       </span>
@@ -578,14 +603,14 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                     <EmptyState>Po zakończeniu nawigacji jazdy pojawią się tutaj.</EmptyState>
                   ) : (
                     <ul className="space-y-2">
-                      {rides.map((ride) => (
+                      {rides.map((ride, index) => (
                         <ListRow
                           key={ride.id}
-                          icon={<IconActivity size={20} stroke={2} className="text-burnt-orange-dark" />}
+                          view={rideViews[index]}
                           title={ride.route_name || 'Jazda'}
+                          distance={formatKm(Number(ride.distance_meters || 0) / 1000)}
                           meta={[
                             formatDate(ride.completed_at),
-                            `${(Number(ride.distance_meters || 0) / 1000).toFixed(1).replace('.', ',')} km`,
                             formatDuration(Number(ride.duration_seconds || 0)),
                             Number.isFinite(Number(ride.avg_speed_kmh)) && Number(ride.avg_speed_kmh) > 0
                               ? `${Number(ride.avg_speed_kmh).toFixed(1).replace('.', ',')} km/h`
@@ -603,24 +628,15 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                     <EmptyState>Zapisane trasy pojawią się tutaj.</EmptyState>
                   ) : (
                     <ul className="space-y-2">
-                      {routes.slice(0, 6).map((route) => (
+                      {recentRoutes.map((route, index) => (
                         <ListRow
                           key={route.id}
-                          tone={route.mode === 'Loop' ? 'vanilla' : 'sage'}
-                          icon={
-                            route.mode === 'Loop' ? (
-                              <IconRepeat size={20} stroke={2} className="text-burnt-orange-dark" />
-                            ) : (
-                              <IconRoute size={20} stroke={2} className="text-sage" />
-                            )
-                          }
+                          view={routeViews[index]}
                           title={route.name}
-                          meta={[
-                            route.mode === 'Loop' ? 'Pętla' : 'A → B',
-                            route.distanceKm != null ? `${route.distanceKm.toFixed(1).replace('.', ',')} km` : null,
-                          ]}
+                          distance={route.distanceKm != null ? formatKm(route.distanceKm) : null}
+                          meta={[route.mode === 'Loop' ? 'Pętla' : 'A → B']}
                           tags={route.tags}
-                          favorite={route.isFavorite}
+                          stamp={route.isFavorite ? routeStamps[index] : undefined}
                         />
                       ))}
                     </ul>
@@ -632,8 +648,8 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
             )}
 
             {activeTab === 'profile' && !loadError && (
-              <form id="profile-form" className="space-y-6" onSubmit={handleSave}>
-                <div className="grid gap-4 sm:grid-cols-2">
+              <form id="profile-form" className="space-y-4" onSubmit={handleSave}>
+                <Card className="grid gap-4 sm:grid-cols-2 [&_input]:bg-vanilla">
                   <Field
                     id="profile-name"
                     label="Wyświetlana nazwa"
@@ -649,34 +665,37 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                     onChange={(event) => updateProfile('home_area', event.target.value)}
                     placeholder="np. Kraków, Grzegórzki"
                   />
-                </div>
+                </Card>
 
-                <ChoiceGroup
-                  label="Styl jazdy"
-                  items={RIDE_STYLES}
-                  value={profile.ride_style || DEFAULT_RIDE_STYLE}
-                  onChange={(value) => updateProfile('ride_style', value)}
-                />
-                <ChoiceGroup
-                  label="Kondycja"
-                  items={FITNESS_LEVELS}
-                  value={profile.fitness_level || DEFAULT_FITNESS_LEVEL}
-                  onChange={(value) => updateProfile('fitness_level', value)}
-                />
-                <ChoiceGroup
-                  label="Nawierzchnia"
-                  items={SURFACE_PREFERENCES}
-                  value={profile.surface_preference || DEFAULT_SURFACE_PREFERENCE}
-                  onChange={(value) => updateProfile('surface_preference', value)}
-                />
-                <ChoiceGroup
-                  label="Podjazdy"
-                  items={CLIMB_PREFERENCES}
-                  value={profile.climb_preference || DEFAULT_CLIMB_PREFERENCE}
-                  onChange={(value) => updateProfile('climb_preference', value)}
-                />
+                <Card className="space-y-5">
+                  <ChoiceGroup
+                    label="Styl jazdy"
+                    items={RIDE_STYLES}
+                    value={profile.ride_style || DEFAULT_RIDE_STYLE}
+                    onChange={(value) => updateProfile('ride_style', value)}
+                  />
+                  <ChoiceGroup
+                    label="Kondycja"
+                    items={FITNESS_LEVELS}
+                    value={profile.fitness_level || DEFAULT_FITNESS_LEVEL}
+                    onChange={(value) => updateProfile('fitness_level', value)}
+                  />
+                  <ChoiceGroup
+                    label="Nawierzchnia"
+                    items={SURFACE_PREFERENCES}
+                    value={profile.surface_preference || DEFAULT_SURFACE_PREFERENCE}
+                    onChange={(value) => updateProfile('surface_preference', value)}
+                  />
+                  <ChoiceGroup
+                    label="Podjazdy"
+                    items={CLIMB_PREFERENCES}
+                    value={profile.climb_preference || DEFAULT_CLIMB_PREFERENCE}
+                    onChange={(value) => updateProfile('climb_preference', value)}
+                  />
 
-                <div className="grid grid-cols-2 gap-4">
+                </Card>
+
+                <Card className="grid grid-cols-2 items-end gap-4 [&_input]:bg-vanilla">
                   <Field
                     id="profile-loop"
                     label="Domyślna pętla (km)"
@@ -717,11 +736,11 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                     value={profile.preferred_duration_min}
                     onChange={(event) => updateProfile('preferred_duration_min', event.target.value)}
                   />
-                </div>
+                </Card>
 
-                <div>
+                <div className="pt-1">
                   <SectionTitle>Przy planowaniu</SectionTitle>
-                  <div className="divide-y divide-[#F1E6CC] overflow-hidden rounded-[22px] border border-[#EFE0BC] bg-white">
+                  <div className="divide-y divide-ink/10 overflow-hidden rounded-[22px] border border-[#e6dfb4] bg-cream">
                     {[
                       ['prefer_avoid_main_roads', 'Unikaj dróg głównych'],
                       ['prefer_asphalt', 'Preferuj asfalt i drogi utwardzone'],
@@ -743,7 +762,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
             {activeTab === 'privacy' && (
               <div className="space-y-4">
                 <Card>
-                  <h3 className="font-semibold text-ink">Dokumenty</h3>
+                  <h3 className="text-[17px] font-bold text-ink">Dokumenty</h3>
                   <p className="mt-1 text-sm leading-relaxed text-ink-muted">
                     Polityka prywatności i regulamin — też pod stałymi adresami na cycleyourway.pl.
                   </p>
@@ -760,7 +779,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                 <LocalRideDrafts userId={user?.id || null} onOpenDraft={onOpenRideDraft} />
 
                 <Card>
-                  <h3 className="font-semibold text-ink">Eksport danych</h3>
+                  <h3 className="text-[17px] font-bold text-ink">Eksport danych</h3>
                   <p className="mt-1 text-sm leading-relaxed text-ink-muted">
                     Pobierz plik JSON z profilem, trasami i historią jazd.
                   </p>
@@ -770,9 +789,9 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                   </Button>
                 </Card>
 
-                <div className="rounded-[22px] border border-[#E9A08A] bg-[#FDE7DF] p-4">
-                  <h3 className="font-semibold text-[#6E1C12]">Usunięcie konta</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-[#6E1C12]/85">
+                <div className="rounded-[22px] border border-[#eba391] bg-[#fbe0d8] p-4">
+                  <h3 className="text-[17px] font-bold text-wine">Usunięcie konta</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-wine">
                     Usuwa profil, zapisane trasy i historię jazd. Tej operacji nie da się cofnąć.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">

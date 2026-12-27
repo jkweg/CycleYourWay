@@ -3,6 +3,8 @@ import { SLOW_MESSAGE } from '../lib/userMessages'
 import Sheet from './ui/Sheet'
 import { Button, Spinner } from './ui/controls'
 
+const HEADER = { color: '#b4e1fb', sticker: 'mapa', keepDescription: true }
+
 const TEXTS = {
   slow: {
     title: 'Wczytuję trasę',
@@ -38,6 +40,7 @@ function SharedRouteWindow({ status, onRetry, onClose }) {
       eyebrow="Udostępniona trasa"
       title={title}
       description={<span role="status">{description}</span>}
+      header={HEADER}
       size="sm"
     >
       <div className="flex flex-col gap-2 pt-2">
