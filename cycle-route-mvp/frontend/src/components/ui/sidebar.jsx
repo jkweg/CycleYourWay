@@ -49,7 +49,7 @@ export function Sidebar({ children, open, setOpen, animate = true, className }) 
       <div className="relative hidden h-full w-[4.5rem] shrink-0 md:block">
         <motion.aside
           className={cn(
-            'absolute inset-y-0 left-0 z-30 flex h-full flex-col overflow-hidden border-r border-[#f0d4b8] bg-[#F5E6C0] px-3 py-4 shadow-[4px_0_24px_-12px_rgba(42,26,18,0.35)]',
+            'absolute inset-y-0 left-0 z-30 flex h-full flex-col overflow-hidden border-r border-[#e6dfb4] bg-[#f1eac4] px-3 py-4 shadow-[4px_0_24px_-12px_rgba(40,54,24,0.35)]',
             className,
           )}
           initial={false}
@@ -92,8 +92,8 @@ export function SidebarLink({ link, className, ...props }) {
   )
 
   const sharedClassName = cn(
-    'group/sidebar flex items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-[#FFE8D6]',
-    link.active && 'bg-[#FFE8D6] ring-1 ring-[#FC6C26]/35',
+    'group/sidebar flex items-center gap-3 rounded-xl px-2 py-2 transition hover:bg-[#e0eabb]',
+    link.active && 'bg-[#d5e3a3]',
     className,
   )
 
