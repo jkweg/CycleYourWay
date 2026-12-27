@@ -150,7 +150,7 @@ function Sheet({ open, onClose, eyebrow, title, description, children, footer, s
             <div
               className={
                 header
-                  ? `relative shrink-0 overflow-hidden rounded-t-[28px] ${low ? 'pb-3.5' : 'pb-6 sm:pb-7'}`
+                  ? `relative shrink-0 overflow-hidden rounded-t-[28px] ${low ? 'pb-3.5' : `pb-6 sm:pb-7 ${header.sticker ? 'min-h-[150px] sm:min-h-[160px]' : ''}`}`
                   : 'shrink-0 pb-3'
               }
               style={header && { background: header.color }}
@@ -186,8 +186,8 @@ function Sheet({ open, onClose, eyebrow, title, description, children, footer, s
                   {title && (
                     <h2
                       id={titleId}
-                      className={`font-display text-[27px] leading-[1.15] [overflow-wrap:anywhere] sm:text-[31px] ${
-                        header ? 'mt-1.5 line-clamp-2' : 'mt-1'
+                      className={`font-display text-[27px] [overflow-wrap:anywhere] sm:text-[31px] ${
+                        header ? `mt-1 line-clamp-2 leading-[1.3] ${header.sticker && !low ? 'pr-5' : ''}` : 'mt-1 leading-[1.15]'
                       }`}
                     >
                       {title}
@@ -219,7 +219,7 @@ function Sheet({ open, onClose, eyebrow, title, description, children, footer, s
                 </button>
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-7 sm:pb-7">{children}</div>
+            <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-7 sm:pb-7 ${header ? 'pt-2' : ''}`}>{children}</div>
             {footer && (
               <div
                 className="shrink-0 border-t border-ink/10 px-5 pt-3 sm:px-7"

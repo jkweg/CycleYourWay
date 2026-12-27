@@ -42,7 +42,7 @@ export function Field({ id, label, hint, error, className = '', ...inputProps })
         id={id}
         {...inputProps}
         aria-invalid={error ? true : undefined}
-        className="h-12 w-full rounded-2xl border border-[#e6dfb4] bg-cream px-4 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#6f764c] focus:border-sage focus:shadow-[0_0_0_4px_rgba(96,108,56,0.18)]"
+        className="h-12 w-full rounded-2xl border border-sand bg-cream px-4 text-[16px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-[#6f764c] focus:border-sage focus:shadow-[0_0_0_4px_rgba(96,108,56,0.18)]"
       />
       {hint && !error && <p className="mt-1.5 text-xs text-[#4d5a2b]">{hint}</p>}
       {error && <p className="mt-1.5 text-xs font-semibold text-[#9a2212]">{error}</p>}
