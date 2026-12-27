@@ -1,6 +1,6 @@
 # Cycle Your Way — handoff
 
-Stan na **27.12.2026**: po PR #41, czyli z nowym wyglądem strony głównej, planera i okien (U11-U13) oraz poprawkami z PR #27, #29, #30 i #32. Pomiary niżej są z produkcji z 22.12.2026, sprzed tych zmian. Zastępuje wersję z 07.10.2026 (jest w historii gita).
+Stan na **27.12.2026**: po PR #41, czyli z nowym wyglądem strony głównej, planera i okien (U11-U13) oraz poprawkami z PR #27, #29, #30 i #32. Pomiary niżej są z produkcji z 22.12.2026, sprzed tych zmian; porównanie przed i po na komputerze testowym jest w opisie PR #41. Zastępuje wersję z 07.10.2026 (jest w historii gita).
 
 Szczegóły każdej wcześniejszej zmiany, razem z tym, co faktycznie przetestowano: [`IMPLEMENTATION_PROGRESS.md`](IMPLEMENTATION_PROGRESS.md) (pakiety 1–17). Zadania: [`PLAN.md`](PLAN.md). Zasady pracy: [`AGENTS.md`](../../AGENTS.md).
 
