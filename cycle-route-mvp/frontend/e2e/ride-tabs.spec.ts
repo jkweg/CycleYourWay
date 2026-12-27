@@ -87,13 +87,34 @@ async function openTwoTabs(page: Page, points: number) {
 
 async function rideOn(page: Page, points: number, latitude = 49.294) {
   await button(page, 'Wznów jazdę').click()
-  await expect(page.getByText('GPS ±5 m')).toBeVisible()
+  // „GPS ±5 m” widać też podczas pauzy, a pozycja z pauzy nie trafia do śladu i WebKit jej nie powtórzy.
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
   await page.context().setGeolocation({ latitude, longitude: halfway.lng, accuracy: 5 })
   await expect(async () => {
     await checkpoint(page)
     expect(await trackLength(page)).toBe(points)
   }).toPass({ timeout: 8_000 })
 }
+
+test('punkt GPS z chwili wznowienia trafia do śladu', async ({ page }) => {
+  await page.addInitScript(({ latitude, longitude }) => {
+    const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation)
+    navigator.geolocation.watchPosition = (onUpdate, ...rest) => {
+      // Przycisk pojawia się przed efektami Reacta. Obserwator zdąży podać pozycję właśnie wtedy.
+      new MutationObserver((_, observer) => {
+        if (![...document.querySelectorAll('button')].some(({ textContent }) => textContent === 'Wstrzymaj')) return
+        observer.disconnect()
+        onUpdate({ coords: { latitude, longitude, accuracy: 5 }, timestamp: Date.now() } as GeolocationPosition)
+      }).observe(document.body, { childList: true, subtree: true, characterData: true })
+      return watch(onUpdate, ...rest)
+    }
+  }, { latitude: 49.294, longitude: halfway.lng })
+  await openTwoTabs(page, 2)
+  await button(page, 'Wznów jazdę').click()
+  await expect(button(page, 'Wstrzymaj')).toBeVisible()
+  await checkpoint(page)
+  expect(await trackLength(page)).toBe(3)
+})
 
 test('wstrzymana karta nie cofa śladu, a po wznowieniu jedzie od najnowszego', async ({ page }) => {
   const second = await openTwoTabs(page, 2)
