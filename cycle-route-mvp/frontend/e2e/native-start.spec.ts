@@ -3,6 +3,7 @@ import { test } from './mocks'
 
 const DARK = 'rgb(40, 54, 24)'
 const CREAM = 'rgb(254, 250, 224)'
+const SKY = 'rgb(126, 206, 253)'
 const background = (page: Page) =>
   page.evaluate(() => [document.documentElement, document.body].map(element => getComputedStyle(element).backgroundColor))
 
@@ -28,8 +29,11 @@ test('start aplikacji na Androidzie: ciemne tło do końca intro', async ({ page
   expect(await background(page)).toEqual([CREAM, CREAM])
 })
 
-test('pierwsza wizyta w przeglądarce: tło strony zostaje kremowe', async ({ page }) => {
+test('pierwsza wizyta w przeglądarce: tło strony nie ciemnieje', async ({ page }) => {
   await page.goto('/', { waitUntil: 'commit' })
   await expect(page.locator('#root > *').first()).toBeAttached()
-  expect(await background(page)).toEqual([CREAM, CREAM])
+  // The homepage paints the colour of its sky behind the page, for the pull past the top edge.
+  const [behind, body] = await background(page)
+  expect([CREAM, SKY]).toContain(behind)
+  expect(body).toBe(CREAM)
 })

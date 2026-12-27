@@ -190,7 +190,7 @@ test('szybki start przy ograniczonych animacjach nie przesuwa treści', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => localStorage.removeItem('cyw_planner_onboarding_done'))
   await page.goto('/')
-  await page.getByText('Zaplanuj trasę', { exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText('Ustaw start')).toBeVisible()
   await page.evaluate(() => {
@@ -264,7 +264,7 @@ for (const account of accounts) {
       localStorage.setItem('sb-supabase-auth-token', JSON.stringify(session))
     }, userId)
     await page.goto('/')
-    if (isMobile) await page.getByText('Zaplanuj trasę', { exact: true }).click()
+    if (isMobile) await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
     await page.getByRole('button', { name: isMobile ? 'Profil' : /Moje konto/ }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Kasia' })
     const stats = dialog.getByRole('region', { name: 'Twoje statystyki' })
