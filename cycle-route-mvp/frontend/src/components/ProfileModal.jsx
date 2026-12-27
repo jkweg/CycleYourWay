@@ -544,7 +544,7 @@ function ProfileModal({ isOpen, onClose, onApplied, onOpenPrivacy, onOpenTerms, 
                       <dt className="text-[15px] font-bold text-ink">Przejechane</dt>
                       <dd className="mt-1 whitespace-nowrap font-display text-[clamp(56px,20vw,112px)] leading-[1.05] text-wine">
                         {stats.rideDistance}
-                        {stats.rideDistance !== '—' && <span className="text-[0.4em]"> km</span>}
+                        {stats.rideDistance !== '—' && <span className="font-sans text-[0.32em] font-bold normal-case text-ink"> km</span>}
                       </dd>
                     </div>
                     <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
