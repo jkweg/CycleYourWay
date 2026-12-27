@@ -1,0 +1,2010 @@
+/* Landing page "Zjazd". Everything is inside .zjazd and sets its own colours, fonts and
+ * letter case, so global styles of the app do not change it, and it changes nothing outside. */
+
+.zjazd {
+  --moss: #606c38;
+  --ink: #283618;
+  --cream: #fefae0;
+  --ochre: #dda15e;
+  --rust: #bc6c25;
+  --wine: #731414;
+  --lake: #119da4;
+  --sky: #7ecefd;
+  --poppy: #ee5a36;
+  --leaf: #b5cf6b;
+  --rose: #f6b8b0;
+  --paper: #fffdf1;
+  --pad: clamp(20px, 4.4vw, 72px);
+  --vh: 100svh;
+}
+.zjazd * {
+  box-sizing: border-box;
+  margin: 0;
+}
+/* The drawing measures these without their borders; Tailwind's reset would shrink them. */
+.zjazd *::before,
+.zjazd *::after {
+  box-sizing: content-box;
+}
+.zjazd {
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 clamp(18px, 1.32vw, 21px)/1.5 'Source Sans 3', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.zjazd main,
+.zjazd footer {
+  overflow-x: clip;
+}
+.zjazd img {
+  display: block;
+}
+.zjazd h1,
+.zjazd h2,
+.zjazd .display {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  line-height: 1.1;
+  letter-spacing: -.005em;
+  text-wrap: balance;
+}
+.zjazd h2 {
+  font-size: clamp(46px, 6.6vw, 112px);
+}
+.zjazd a {
+  color: inherit;
+}
+.zjazd button {
+  font: inherit;
+  color: inherit;
+}
+.zjazd :focus-visible {
+  outline: 3px solid var(--wine);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.zjazd footer :focus-visible {
+  outline-color: var(--ochre);
+}
+.zjazd .pin {
+  position: sticky;
+  top: 0;
+  height: var(--vh);
+  overflow: clip;
+}
+.zjazd .wave {
+  will-change: transform;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 1px);
+  width: 100%;
+  height: clamp(34px, 7vw, 104px);
+  display: block;
+}
+
+.zjazd .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 6px 7px 6px 28px;
+  border: 0;
+  border-radius: 99px;
+  cursor: pointer;
+  background: var(--wine);
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .2s, transform .16s cubic-bezier(.2, .8, .2, 1);
+}
+.zjazd .button i {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--cream);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+}
+.zjazd .button svg {
+  width: 22px;
+  height: 22px;
+  stroke: var(--wine);
+  stroke-width: 2.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zjazd .button:active {
+  transform: scale(.97);
+}
+
+@keyframes zjazd-go {
+  45% {
+    transform: translateX(34px);
+  }
+  46% {
+    transform: translateX(-34px);
+  }
+}
+
+@media (hover: hover) {
+  .zjazd .button:hover {
+    background: #8c1b1b;
+  }
+  .zjazd .button:hover svg {
+    animation: zjazd-go .42s cubic-bezier(.4, 0, .2, 1);
+  }
+}
+.zjazd .button:focus-visible {
+  border-radius: 99px;
+}
+
+/* ---- Top bar ---- */
+
+.zjazd header {
+  position: fixed;
+  z-index: 50;
+  inset: 0 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) var(--pad) 0;
+  pointer-events: none;
+}
+.zjazd .bar {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  max-width: 1040px;
+  height: 64px;
+  margin: auto;
+  padding: 0 8px 0 14px;
+  background: var(--cream);
+  border-radius: 99px;
+  box-shadow: 0 10px 30px -14px rgba(40, 54, 24, .45);
+}
+.zjazd .logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font: 400 21px/1 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  justify-self: start;
+}
+.zjazd .logo svg {
+  width: 38px;
+  height: 38px;
+}
+.zjazd nav {
+  display: flex;
+  gap: 4px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.zjazd nav a {
+  padding: 8px 16px;
+  text-decoration: none;
+  border-radius: 99px;
+  transition: background .25s;
+}
+.zjazd nav a.is-on {
+  background: #eef0c6;
+}
+
+@media (hover: hover) {
+  .zjazd nav a:hover {
+    background: #eef0c6;
+  }
+}
+.zjazd .header-side {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.zjazd .header-account {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .25s;
+}
+.zjazd .header-account svg {
+  display: none;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+@media (hover: hover) {
+  .zjazd .header-account:hover {
+    background: #eef0c6;
+  }
+}
+
+/* No room for the word: the icon stays, the name is still read aloud. */
+@media (max-width: 560px), (max-width: 1000px) and (min-aspect-ratio: 1 / 1) {
+  .zjazd .header-side {
+    gap: 2px;
+  }
+  .zjazd .header-account {
+    padding: 0;
+  }
+  .zjazd .header-account svg {
+    display: block;
+  }
+  .zjazd .header-account span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.zjazd .header-cta {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 99px;
+  background: var(--wine);
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 17px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .2s;
+}
+
+@media (hover: hover) {
+  .zjazd .header-cta:hover {
+    background: #8c1b1b;
+  }
+}
+.zjazd .logo:focus-visible,
+.zjazd nav a:focus-visible,
+.zjazd .header-account:focus-visible,
+.zjazd .header-cta:focus-visible {
+  border-radius: 99px;
+}
+
+/* ---- Altimeter ---- */
+
+.zjazd .altimeter {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  top: 50%;
+  height: 330px;
+  margin-top: -165px;
+  width: 58px;
+  background: var(--cream);
+  border-radius: 22px 0 0 22px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.zjazd .altimeter svg {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  width: 30px;
+  height: 272px;
+  overflow: visible;
+}
+.zjazd .altimeter b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 1. The pass ---- */
+
+.zjazd #hero {
+  height: calc(var(--vh) * 2.9);
+  position: relative;
+}
+.zjazd #hero .pin {
+  background: linear-gradient(#7ecefd 0, #b9e3f4 16%, #e6f2e4 32%, #fefae0 46%);
+}
+.zjazd .world {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: max(100vw, calc(var(--vh) * 1.7778));
+  aspect-ratio: 16/9;
+  transform-origin: 60% 75%;
+  will-change: transform;
+}
+.zjazd .world img.full {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zjazd .cloud {
+  position: absolute;
+  will-change: transform;
+}
+
+@keyframes zjazd-drift {
+  from {
+    translate: -1.6vw 0;
+  }
+  to {
+    translate: 1.6vw 0;
+  }
+}
+.zjazd .cloud img {
+  width: 100%;
+  animation: zjazd-drift 26s ease-in-out infinite alternate;
+}
+.zjazd #hero-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--vh) * .124);
+  text-align: center;
+  font-size: min(12.6vw, calc(var(--vh) * .235));
+  color: var(--wine);
+  will-change: transform;
+  white-space: nowrap;
+}
+.zjazd #downhill {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--vh) * .5);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cream);
+  color: var(--wine);
+  padding: 9px 20px 10px 24px;
+  border-radius: 99px;
+  font: 400 clamp(23px, 1.75vw, 32px)/1.25 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 12px 24px -12px rgba(40, 54, 24, .7);
+  will-change: transform;
+  visibility: hidden;
+}
+.zjazd #downhill svg {
+  width: .95em;
+  height: .95em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.zjazd .shade {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -1.5%;
+  height: 5%;
+  background: radial-gradient(closest-side, rgba(40, 54, 24, .5), transparent);
+}
+.zjazd .grass {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: max(100vw, calc(var(--vh) * 1.7778));
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.zjazd #hero-lead {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--vh) * .04);
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--pad));
+  background: var(--cream);
+  padding: 12px 12px 12px 36px;
+  border-radius: 99px;
+  box-shadow: 0 18px 40px -18px rgba(40, 54, 24, .6);
+  will-change: transform;
+}
+.zjazd #hero-lead p {
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.zjazd .routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+  pointer-events: none;
+}
+.zjazd .flag {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  translate: -50% -100%;
+  padding: 0 0 20px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  will-change: transform;
+}
+.zjazd .flag::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 4px;
+  height: 22px;
+  margin-left: -2px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+.zjazd .flag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 50%;
+  background: var(--cream);
+  border: 4px solid var(--ink);
+}
+.zjazd .flag span {
+  position: relative;
+  z-index: 1;
+  display: block;
+  background: var(--cream);
+  padding: 9px 22px 10px;
+  border-radius: 22px;
+  line-height: 1.2;
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 12px 24px -12px rgba(40, 54, 24, .7);
+  transition: background .25s, color .25s, transform .25s cubic-bezier(.2, .8, .2, 1);
+  transform-origin: 50% 100%;
+}
+.zjazd .flag b {
+  display: block;
+  font: 400 25px/1.2 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+}
+.zjazd .flag[aria-pressed=true] span {
+  background: var(--wine);
+  color: var(--cream);
+  transform: scale(1.1);
+}
+.zjazd .flag[aria-pressed=true]::after {
+  background: var(--poppy);
+  border-color: var(--cream);
+}
+.zjazd .flag:active span {
+  transform: scale(.97);
+}
+
+@media (hover: hover) {
+  .zjazd .flag:not([aria-pressed=true]):hover span {
+    transform: translateY(-4px);
+  }
+}
+.zjazd .flag:focus-visible {
+  border-radius: 22px;
+}
+.zjazd .grass img {
+  width: 100%;
+}
+
+/* ---- Texts and pictures sliding in ---- */
+
+.zjazd .reveal {
+  opacity: 0;
+  translate: var(--rx, 0) var(--ry, 54px);
+  transition: opacity .45s ease-out var(--d, 0s), translate .85s cubic-bezier(.18, 1.35, .36, 1) var(--d, 0s), rotate .85s cubic-bezier(.18, 1.35, .36, 1) var(--d, 0s);
+}
+.zjazd .reveal.is-in {
+  opacity: 1;
+  translate: 0 0;
+}
+.zjazd .loop-map.reveal {
+  --rx: 9vw;
+  --ry: 40px;
+  rotate: 12deg;
+}
+.zjazd .loop-map.reveal.is-in {
+  rotate: 2deg;
+}
+.zjazd.is-still .reveal {
+  opacity: 1;
+  translate: none;
+}
+.zjazd.is-still .loop-map {
+  rotate: 2deg;
+}
+
+/* ---- Texts next to headings ---- */
+
+.zjazd .lede {
+  font-size: clamp(23px, 2.05vw, 36px);
+  line-height: 1.32;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.zjazd .lede em {
+  font-style: normal;
+  color: var(--wine);
+  font-weight: 700;
+}
+.zjazd #plan {
+  scroll-margin-top: calc(110px - clamp(70px, 11vw, 170px));
+}
+.zjazd .goal {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 16px;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.zjazd .goal span {
+  text-wrap: balance;
+}
+.zjazd .goal svg {
+  width: 92px;
+  height: 44px;
+  flex: none;
+  overflow: visible;
+}
+.zjazd .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin-bottom: 14px;
+}
+.zjazd .tags li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 18px 7px 12px;
+  border-radius: 99px;
+  background: var(--k);
+  color: var(--t, var(--ink));
+  font-weight: 700;
+  font-size: clamp(18px, 1.32vw, 24px);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.zjazd .tags svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- 2. The meadow ---- */
+
+.zjazd #plan {
+  position: relative;
+  z-index: 2;
+  margin-top: calc(var(--vh) * -1);
+  background: var(--cream);
+  padding: clamp(70px, 11vw, 170px) var(--pad) clamp(20px, 3vw, 44px);
+}
+.zjazd .trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.zjazd .plan-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  column-gap: clamp(32px, 6vw, 110px);
+  grid-template-areas: "a m" "b m";
+  align-items: start;
+  max-width: 1500px;
+  margin: auto;
+}
+.zjazd .plan-intro {
+  grid-area: a;
+}
+.zjazd .plan-controls {
+  grid-area: b;
+}
+.zjazd .loop-map {
+  grid-area: m;
+  position: sticky !important;
+  top: 92px;
+}
+.zjazd #plan h2 {
+  margin-bottom: .32em;
+}
+.zjazd #plan .lede {
+  max-width: 20em;
+}
+.zjazd .distance {
+  display: flex;
+  align-items: baseline;
+  gap: .12em;
+  font-family: Anton, Impact, sans-serif;
+  font-size: clamp(76px, 9vw, 150px);
+  line-height: 1.05;
+  color: var(--wine);
+  font-variant-numeric: tabular-nums;
+  margin-top: .22em;
+}
+.zjazd .distance small {
+  font-size: .38em;
+  color: var(--ink);
+}
+.zjazd input[type=range] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 48px;
+  background: none;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.zjazd input[type=range]::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--c, #dda15e) var(--f, 20%), #ece5bb var(--f, 20%));
+}
+.zjazd input[type=range]::-moz-range-track {
+  height: 12px;
+  border-radius: 6px;
+  background: #ece5bb;
+}
+.zjazd input[type=range]::-moz-range-progress {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--c, #dda15e);
+}
+.zjazd input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 38px;
+  height: 38px;
+  margin-top: -13px;
+  border-radius: 50%;
+  background: var(--wine);
+  border: 6px solid var(--cream);
+  outline: 3px solid var(--wine);
+}
+.zjazd input[type=range]::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--wine);
+  border: 6px solid var(--cream);
+  outline: 3px solid var(--wine);
+}
+.zjazd .range-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 600;
+  color: #4d5a2b;
+}
+.zjazd .ride-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+  border: 0;
+  padding: 0;
+}
+.zjazd .ride-styles label {
+  position: relative;
+  cursor: pointer;
+}
+.zjazd .ride-styles input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.zjazd .ride-styles span {
+  display: block;
+  padding: 10px 22px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 19px;
+  background: var(--k);
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s;
+}
+.zjazd .ride-styles input:checked+span {
+  box-shadow: 0 0 0 3px var(--cream), 0 0 0 6px var(--ink);
+}
+.zjazd .ride-styles input:focus-visible+span {
+  box-shadow: 0 0 0 3px var(--cream), 0 0 0 7px var(--wine);
+}
+.zjazd .loop-map {
+  position: relative;
+  aspect-ratio: 1/1;
+  justify-self: center;
+  width: min(100%, calc(var(--vh) * .82));
+  rotate: 2deg;
+}
+.zjazd .loop-map svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 32px;
+  display: block;
+}
+.zjazd .loop-map .charm {
+  position: absolute;
+  will-change: transform;
+}
+
+/* ---- 3. The forest ---- */
+
+.zjazd #forest {
+  height: calc(var(--vh) * 3.7);
+  position: relative;
+  z-index: 3;
+  background: linear-gradient(var(--cream) 60vh, var(--moss) 0);
+}
+.zjazd .reel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: calc(var(--vh) * 4);
+  will-change: transform;
+}
+.zjazd .reel img {
+  width: 100%;
+  height: 100%;
+}
+.zjazd .forest-cover {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--cream);
+  height: calc(var(--vh) * .315);
+  padding: max(calc(var(--vh) * .112), 86px) var(--pad) 0;
+  will-change: transform;
+}
+.zjazd .forest-cover .wave {
+  top: calc(100% - 1px);
+  bottom: auto;
+}
+.zjazd .forest-cover h2 {
+  font-size: min(6.3vw, calc(var(--vh) * .115));
+  white-space: nowrap;
+}
+.zjazd .cover-row {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding-top: calc(var(--vh) * .012);
+}
+.zjazd .forest-cover .tags {
+  margin: 0;
+  flex: none;
+}
+.zjazd .forest-cover .lede {
+  font-size: clamp(20px, 1.7vw, 30px);
+}
+.zjazd .rider {
+  position: absolute;
+  left: 26vw;
+  bottom: 13%;
+  height: 36%;
+  aspect-ratio: 836/766;
+  will-change: transform;
+}
+.zjazd .rider img {
+  width: 100%;
+  height: 100%;
+}
+.zjazd .wheel {
+  position: absolute;
+  width: 35%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 78.1%;
+  margin: -17.5% 0 0 -17.5%;
+  background: repeating-conic-gradient(rgba(254, 250, 224, .55) 0 3deg, transparent 3deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 26%, #000 30% 96%, transparent 98%);
+  mask: radial-gradient(closest-side, transparent 26%, #000 30% 96%, transparent 98%);
+}
+.zjazd .signpost {
+  position: absolute;
+  bottom: 20.5%;
+  width: 10px;
+  background: linear-gradient(90deg, #8d5120, #bc6c25 60%, #8d5120);
+  height: calc(var(--vh) * .335);
+  border-radius: 3px 3px 0 0;
+  transform-origin: 50% 100%;
+}
+.zjazd .signpost div {
+  position: absolute;
+  left: -26px;
+  top: 16px;
+  width: max-content;
+  padding: 12px 46px 12px 34px;
+  background: var(--paper);
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 50%, calc(100% - 28px) 100%, 0 100%);
+  line-height: 1.2;
+  font-size: 19px;
+}
+.zjazd .signpost div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+  background: var(--k);
+}
+.zjazd .signpost b {
+  display: block;
+  font: 400 34px/1.15 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+}
+.zjazd .profile {
+  position: absolute;
+  right: calc(var(--pad) + 30px);
+  top: calc(var(--vh) * .13);
+  width: min(430px, calc(100vw - 2 * var(--pad)));
+  background: var(--cream);
+  border-radius: 24px;
+  padding: 18px 24px 16px;
+  will-change: transform;
+}
+.zjazd .profile div {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.zjazd .profile svg {
+  width: 100%;
+  display: block;
+  margin-top: 8px;
+  overflow: visible;
+}
+
+/* ---- 4. The crossroads ---- */
+
+.zjazd #navigation {
+  height: calc(var(--vh) * 3.9);
+  margin-top: calc(var(--vh) * -1);
+  position: relative;
+  z-index: 4;
+}
+.zjazd #navigation .pin {
+  overflow: clip;
+  overflow-clip-margin: 0;
+  background: var(--lake);
+}
+.zjazd .step {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.zjazd .contours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--ln);
+  stroke-width: 2.5;
+}
+.zjazd .word {
+  position: absolute;
+  top: 50%;
+  font-size: min(8vw, calc(var(--vh) * .24));
+  translate: 0 -50%;
+  white-space: nowrap;
+  will-change: transform;
+}
+.zjazd .word.left {
+  right: calc(50% + var(--pw)/2 + 2.4vw);
+}
+.zjazd .word.right {
+  left: calc(50% + var(--pw)/2 + 2.4vw);
+}
+.zjazd #navigation {
+  --ph: calc(var(--vh) * .74);
+  --pw: calc(var(--vh) * .74 * .485);
+}
+.zjazd .phone {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: var(--pw);
+  height: var(--ph);
+  margin: calc(var(--ph)/-2) 0 0 calc(var(--pw)/-2);
+  background: var(--ink);
+  border-radius: calc(var(--pw) * .14);
+  padding: calc(var(--pw) * .032);
+  will-change: transform;
+}
+.zjazd .screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--pw) * .11);
+  overflow: hidden;
+  background: #e6eebf;
+  font-size: calc(var(--pw) * .05);
+}
+.zjazd .screen>svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zjazd .turn {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 3%;
+  background: var(--ink);
+  color: var(--cream);
+  border-radius: calc(var(--pw) * .06);
+  padding: 5% 6%;
+  display: flex;
+  align-items: center;
+  gap: 6%;
+  line-height: 1.15;
+}
+.zjazd .turn svg {
+  width: 20%;
+  flex: none;
+}
+.zjazd .turn b {
+  display: block;
+  font: 400 2.1em/1.1 Anton, Impact, sans-serif;
+}
+.zjazd .remaining {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 3%;
+  background: var(--cream);
+  border-radius: calc(var(--pw) * .06);
+  padding: 4.5% 6%;
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.zjazd .remaining small {
+  display: block;
+  font-weight: 400;
+  font-size: 1em;
+}
+.zjazd .remark {
+  position: absolute;
+  width: min(26vw, 430px);
+  padding: 34px 28px 26px;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+  font-size: clamp(22px, 2vw, 33px);
+  line-height: 1.24;
+  font-weight: 700;
+  text-wrap: balance;
+  box-shadow: 0 20px 34px -16px rgba(40, 54, 24, .6);
+  transform-origin: 50% 4px;
+  will-change: transform;
+}
+.zjazd .remark::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px solid var(--sk, #7ecefd);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.zjazd .remark svg {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: -20px;
+  width: 38px;
+  height: 46px;
+  margin-left: -19px;
+  overflow: visible;
+}
+.zjazd .remark.first {
+  right: calc(50% + var(--pw)/2 + 2.6vw);
+  bottom: calc(var(--vh) * .09);
+}
+.zjazd .remark.second {
+  left: calc(50% + var(--pw)/2 + 2.6vw);
+  top: calc(var(--vh) * .165);
+}
+.zjazd .sticker {
+  position: absolute;
+  will-change: transform;
+}
+.zjazd .sticker img {
+  width: 100%;
+}
+
+/* ---- 5. The board ---- */
+
+.zjazd #history {
+  position: relative;
+  z-index: 5;
+  margin-top: calc(var(--vh) * -1);
+  background: #e4edc0;
+  padding: clamp(56px, 7.4vw, 120px) var(--pad) 0;
+}
+.zjazd .wave-below {
+  top: calc(100% - 1px);
+  bottom: auto;
+}
+.zjazd .history-head {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 40px;
+  align-items: end;
+  max-width: 1500px;
+  margin: 0 auto clamp(36px, 4vw, 64px);
+}
+.zjazd .board {
+  position: relative;
+  z-index: 1;
+  max-width: 1400px;
+  margin: auto;
+  height: clamp(480px, 47vw, 690px);
+}
+.zjazd .card {
+  position: absolute;
+  width: var(--w);
+  left: var(--x);
+  top: var(--y);
+  will-change: transform;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.zjazd .card:active {
+  cursor: grabbing;
+  z-index: 9;
+}
+.zjazd .postcard {
+  position: relative;
+  background: var(--paper);
+  padding: 14px 14px 16px;
+  border-radius: 12px;
+  rotate: var(--r);
+  box-shadow: 0 14px 26px -12px rgba(40, 54, 24, .42);
+  transition: rotate .35s cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (hover: hover) {
+  .zjazd .card:hover .postcard {
+    rotate: 0deg;
+  }
+}
+.zjazd .picture {
+  position: relative;
+  aspect-ratio: 3/2;
+  overflow: hidden;
+  background-size: cover;
+  border-radius: 6px;
+}
+.zjazd .picture svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zjazd .postcard h3 {
+  font: 400 clamp(24px, 2vw, 31px)/1.2 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  margin-top: 12px;
+}
+.zjazd .postcard p {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.zjazd .stamp {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  width: 88px;
+  height: 99px;
+  padding: 14px;
+  background: var(--k);
+  display: grid;
+  place-items: center;
+  rotate: 5deg;
+}
+.zjazd .stamp img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.zjazd .back .stamp {
+  top: 26px;
+  right: 28px;
+  bottom: auto;
+}
+.zjazd .back .message {
+  background: var(--rose);
+  border-radius: 6px;
+  padding: 22px 22px 24px;
+  min-height: 250px;
+  background-image: linear-gradient(var(--wine), var(--wine));
+  background-size: 2px 58%;
+  background-position: 62% 60%;
+  background-repeat: no-repeat;
+}
+.zjazd .back .message i {
+  position: absolute;
+  left: 66%;
+  right: 9%;
+  height: 2px;
+  background: #d98d84;
+}
+.zjazd .back .message b {
+  font: 400 clamp(26px, 2.3vw, 36px)/1.18 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  display: block;
+  max-width: 5.6em;
+  color: var(--wine);
+}
+.zjazd .back .url {
+  display: block;
+  margin-top: 14px;
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+/* ---- 6. The valley ---- */
+
+.zjazd #valley {
+  height: calc(var(--vh) * 2.85);
+  margin-top: calc(var(--vh) * -1);
+  position: relative;
+  z-index: 1;
+  margin-bottom: -1px;
+}
+.zjazd main {
+  position: relative;
+  z-index: 1;
+}
+.zjazd #valley .pin {
+  background: linear-gradient(#7ecefd, #fefae0 56%);
+}
+.zjazd .dusk-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#f2a7a2 0, #f8bfa6 20%, #fdd9a6 42%, #ffe9bd 60%);
+}
+.zjazd .sun {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--vh) * .2);
+  aspect-ratio: 1;
+  margin-left: calc(var(--vh) * -.1);
+  border-radius: 50%;
+  background: #fff0b8;
+  box-shadow: 0 0 0 calc(var(--vh) * .03) rgba(255, 240, 184, .35), 0 0 calc(var(--vh) * .16) calc(var(--vh) * .05) rgba(255, 214, 130, .65);
+  will-change: transform;
+}
+.zjazd .land {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.zjazd .land img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.zjazd #valley-grass,
+.zjazd #valley-grass-front {
+  filter: sepia(.28) saturate(1.05) brightness(.86);
+}
+.zjazd #valley h2 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  top: calc(var(--vh) * .115);
+  font-size: min(7.2vw, calc(var(--vh) * .142));
+  padding: 0 var(--pad);
+  color: var(--wine);
+  will-change: transform;
+}
+.zjazd .dusk {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#f3c79b 32%, #efb98c 50%, #c98f5e 100%);
+  mix-blend-mode: multiply;
+}
+.zjazd .window {
+  position: absolute;
+  width: .62%;
+  aspect-ratio: .9;
+  background: #ffd98a;
+  box-shadow: 0 0 1.1vw .5vw rgba(255, 196, 96, .75);
+}
+.zjazd #valley-cta {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--vh) * .46);
+  translate: -50% 0;
+  text-align: center;
+  will-change: transform;
+}
+.zjazd #valley-cta p {
+  margin-top: 14px;
+  font-weight: 600;
+  background: var(--cream);
+  display: inline-block;
+  padding: 5px 20px;
+  border-radius: 99px;
+}
+.zjazd footer {
+  overflow: clip;
+  position: sticky;
+  bottom: 0;
+  z-index: 0;
+  background: var(--ink);
+  box-shadow: 0 -130px 0 var(--ink);
+  color: var(--cream);
+}
+.zjazd .footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: clamp(40px, 8vw, 140px);
+  align-items: center;
+  max-width: 1500px;
+  margin: auto;
+  padding: clamp(20px, 2vw, 34px) var(--pad) 20px;
+}
+.zjazd .wordmark {
+  font: 400 clamp(52px, 6.6vw, 112px)/1.12 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  color: var(--leaf);
+  letter-spacing: -.005em;
+}
+.zjazd .wordmark {
+  white-space: nowrap;
+}
+.zjazd .wordmark b {
+  display: inline-block;
+  vertical-align: top;
+  margin-right: .18em;
+  overflow: hidden;
+  font-weight: 400;
+}
+.zjazd .wordmark b:first-child {
+  display: block;
+}
+.zjazd .wordmark b:last-child {
+  margin: 0;
+}
+.zjazd .wordmark span {
+  display: block;
+  will-change: transform;
+}
+.zjazd .footer-side {
+  will-change: transform;
+}
+.zjazd .footer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.zjazd .footer-top p {
+  font: 400 clamp(24px, 2.1vw, 34px)/1.25 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.zjazd .footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 2px solid #46562c;
+}
+.zjazd .footer-links a {
+  padding: 9px 0;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .zjazd .footer-links a:hover {
+    color: var(--leaf);
+  }
+}
+.zjazd footer .button {
+  background: var(--leaf);
+  color: var(--ink);
+}
+.zjazd footer .button svg {
+  stroke: var(--ink);
+}
+
+@media (hover: hover) {
+  .zjazd footer .button:hover {
+    background: #c8df83;
+  }
+}
+.zjazd .footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+  max-width: 1500px;
+  margin: auto;
+  padding: 0 var(--pad) max(12px, env(safe-area-inset-bottom));
+  font-size: 16px;
+  color: #d7dcb4;
+}
+.zjazd .footer-legal a {
+  padding: 10px 0;
+  text-underline-offset: 3px;
+}
+
+@media (min-aspect-ratio: 11 / 6) {
+  .zjazd #hero-title {
+    font-size: min(12.6vw, calc(var(--vh) * .185));
+    top: max(calc(var(--vh) * .112), 86px);
+  }
+  .zjazd #hero-lead {
+    bottom: 12px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .zjazd .forest-cover h2 {
+    font-size: min(6.2vw, calc(var(--vh) * .1));
+  }
+  .zjazd .forest-cover .wave {
+    height: clamp(30px, calc(var(--vh) * .115), 104px);
+  }
+}
+
+@media (min-width: 761px) and (max-height: 830px) and (min-aspect-ratio: 1 / 1) {
+  .zjazd #plan h2 {
+    font-size: min(7vw, calc(var(--vh) * .115));
+    margin-bottom: .24em;
+  }
+  .zjazd #plan .distance {
+    font-size: calc(var(--vh) * .135);
+    margin-top: .14em;
+  }
+  .zjazd #plan .ride-styles {
+    margin-top: 14px;
+  }
+  .zjazd #plan .goal {
+    margin-top: 12px;
+  }
+  .zjazd #plan .lede {
+    font-size: clamp(21px, 1.9vw, 28px);
+  }
+}
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .zjazd .altimeter {
+    display: none;
+  }
+  .zjazd .back .url {
+    font-size: 15px;
+  }
+  .zjazd nav a {
+    padding: 8px 11px;
+  }
+  .zjazd .remark {
+    width: 28vw;
+    font-size: 20px;
+    padding: 26px 20px 18px;
+  }
+}
+
+@media (max-width: 880px) and (min-width: 761px) {
+  .zjazd nav a {
+    padding: 8px 6px;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 760px), (max-aspect-ratio: 1 / 1) {
+  .zjazd nav {
+    display: none;
+  }
+  .zjazd .bar {
+    grid-template-columns: 1fr auto;
+    height: 58px;
+    padding: 0 6px 0 10px;
+  }
+  .zjazd .logo {
+    font-size: 19px;
+  }
+  .zjazd .logo svg {
+    width: 36px;
+    height: 36px;
+  }
+  .zjazd .header-cta {
+    height: 46px;
+    padding: 0 18px;
+  }
+  .zjazd .altimeter {
+    display: none;
+  }
+  .zjazd #hero-title {
+    font-size: min(24.2vw, calc(var(--vh) * .145));
+    top: max(calc(var(--vh) * .108), 84px);
+    line-height: 1.08;
+  }
+  .zjazd #hero-title span {
+    display: block;
+  }
+  .zjazd #hero-lead {
+    bottom: 18px;
+    width: calc(100vw - 2 * var(--pad));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 18px 14px 14px;
+    border-radius: 36px;
+  }
+  .zjazd #hero-lead p {
+    font-size: 18px;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .zjazd #hero-lead .button {
+    justify-content: space-between;
+  }
+  .zjazd .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "a" "m" "b";
+  }
+  .zjazd .loop-map {
+    position: relative !important;
+    top: 0;
+    width: min(86%, calc(var(--vh) * .42));
+    margin-top: 44px;
+  }
+  .zjazd .trail {
+    opacity: .55;
+  }
+  .zjazd .forest-cover {
+    height: calc(var(--vh) * .43);
+  }
+  .zjazd .forest-cover h2 {
+    font-size: 13vw;
+    white-space: normal;
+  }
+  .zjazd .forest-cover .lede {
+    font-size: 21px;
+  }
+  .zjazd .cover-row {
+    display: block;
+    padding-top: 12px;
+  }
+  .zjazd .tags,
+  .zjazd .forest-cover .tags {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .zjazd .tags li {
+    font-size: 16px;
+    padding: 5px 12px 5px 8px;
+    gap: 6px;
+  }
+  .zjazd .tags svg {
+    width: 20px;
+    height: 20px;
+  }
+  .zjazd .goal {
+    font-size: 18px;
+    gap: 14px;
+  }
+  .zjazd .goal svg {
+    width: 76px;
+  }
+  .zjazd .flag {
+    left: var(--mx);
+    top: var(--my);
+  }
+  .zjazd .flag span {
+    padding: 7px 16px 8px;
+    font-size: 16px;
+    border-radius: 18px;
+  }
+  .zjazd .flag b {
+    font-size: 20px;
+  }
+  .zjazd .rider {
+    left: 9vw;
+    height: 25%;
+    bottom: 14%;
+  }
+  .zjazd .signpost {
+    height: calc(var(--vh) * .36);
+  }
+  .zjazd .signpost b {
+    font-size: 28px;
+  }
+  .zjazd .signpost div {
+    font-size: 17px;
+  }
+  .zjazd .profile {
+    right: var(--pad);
+    top: 80px;
+    padding: 12px 16px;
+  }
+  .zjazd #navigation {
+    --ph: calc(var(--vh) * .47);
+    --pw: calc(var(--vh) * .47 * .485);
+  }
+  .zjazd .phone {
+    top: 50%;
+  }
+  .zjazd .word {
+    translate: none;
+  }
+  .zjazd .sticker {
+    left: auto !important;
+    right: 5% !important;
+    top: 56% !important;
+    width: 24vw !important;
+  }
+  .zjazd .word {
+    font-size: min(21vw, calc(var(--vh) * .115));
+  }
+  .zjazd .word.left {
+    right: auto;
+    left: var(--pad);
+    top: calc(var(--vh) * .13) !important;
+  }
+  .zjazd .word.right {
+    left: auto;
+    right: var(--pad);
+    top: calc(var(--vh) * .748) !important;
+  }
+  .zjazd .remark {
+    font-size: 17px;
+    line-height: 1.25;
+    padding: 19px 15px 13px;
+  }
+  .zjazd .remark::after {
+    inset: 4px;
+  }
+  .zjazd .remark svg {
+    width: 28px;
+    height: 34px;
+    margin-left: -14px;
+    top: -14px;
+  }
+  .zjazd .remark.first {
+    left: var(--pad);
+    right: auto;
+    bottom: calc(var(--vh) * .026);
+    width: min(66vw, 400px);
+  }
+  .zjazd .phone {
+    left: 30%;
+  }
+  .zjazd .remark.second {
+    left: calc(30% + var(--pw)/2 + 3vw);
+    top: calc(var(--vh) * .3);
+    width: min(330px, calc(70% - var(--pw)/2 - 3vw - 10px));
+  }
+  .zjazd .history-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .zjazd .board {
+    height: auto;
+    display: grid;
+    gap: 26px;
+  }
+  .zjazd .card {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: min(80vw, 340px);
+  }
+  .zjazd .card:nth-child(even) {
+    justify-self: end;
+  }
+  .zjazd .card {
+    cursor: auto;
+  }
+  .zjazd #valley h2 {
+    font-size: 13.4vw;
+    top: calc(var(--vh) * .1);
+  }
+  .zjazd #valley-cta {
+    top: calc(var(--vh) * .45);
+    width: 100%;
+  }
+  .zjazd .footer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 26px;
+    padding-bottom: 12px;
+  }
+  .zjazd .wordmark {
+    font-size: 14.3vw;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .zjazd .wordmark b:first-child {
+    display: inline-block;
+  }
+  .zjazd .footer-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .zjazd .footer-top p {
+    font-size: 23px;
+  }
+  .zjazd .footer-links {
+    margin-top: 18px;
+    padding-top: 8px;
+    gap: 0 24px;
+  }
+  .zjazd .footer-legal {
+    font-size: 15px;
+    gap: 0 20px;
+  }
+}
+
+@media (min-width: 761px) and (max-aspect-ratio: 1 / 1) {
+  .zjazd .remark {
+    font-size: 23px;
+    padding: 28px 24px 20px;
+  }
+  .zjazd .remark.second {
+    width: min(34vw, 330px);
+  }
+}
+
+@media (max-width: 400px) {
+  .zjazd .logo {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .zjazd .header-cta {
+    padding: 0 13px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .zjazd .bar {
+    padding-left: 8px;
+  }
+  .zjazd .logo {
+    gap: 5px;
+  }
+  .zjazd .logo svg {
+    width: 32px;
+    height: 32px;
+  }
+  .zjazd .header-side {
+    gap: 0;
+  }
+  .zjazd .header-cta {
+    padding: 0 11px;
+    font-size: 15px;
+  }
+  /* Up on the picture, clear of the name and the time of the ride. */
+  .zjazd .stamp {
+    scale: .82;
+    transform-origin: 100% 100%;
+    bottom: 92px;
+  }
+}
+
+/* The sign alone; the name is still read aloud. */
+@media (max-width: 350px) {
+  .zjazd .logo {
+    min-width: 44px;
+  }
+  .zjazd .logo svg {
+    width: 36px;
+    height: 36px;
+  }
+  .zjazd .logo span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 760px) and (max-height: 700px) {
+  .zjazd #hero-title {
+    font-size: min(20vw, calc(var(--vh) * .115));
+    top: 78px;
+  }
+  .zjazd #hero-lead p {
+    display: none;
+  }
+  .zjazd #hero-lead {
+    padding: 9px;
+    border-radius: 99px;
+  }
+  .zjazd .flag span {
+    padding: 4px 13px 5px;
+    font-size: 15px;
+  }
+  .zjazd .flag b {
+    font-size: 17px;
+  }
+  .zjazd .forest-cover {
+    height: calc(var(--vh) * .4);
+    padding-top: 80px;
+  }
+  .zjazd .forest-cover h2 {
+    font-size: 10.6vw;
+  }
+  .zjazd .forest-cover .lede {
+    font-size: 18px;
+  }
+  .zjazd .forest-cover .tags li {
+    font-size: 14px;
+    padding: 3px 9px 3px 6px;
+  }
+  .zjazd .forest-cover .tags {
+    flex-wrap: nowrap;
+  }
+  .zjazd .forest-cover .tags svg {
+    width: 16px;
+    height: 16px;
+  }
+  .zjazd .word {
+    font-size: calc(var(--vh) * .098);
+  }
+  .zjazd .word.right {
+    top: calc(var(--vh) * .735) !important;
+  }
+  .zjazd .remark {
+    font-size: 16px;
+    padding: 15px 13px 10px;
+  }
+  .zjazd .remark.first {
+    bottom: calc(var(--vh) * .018);
+  }
+}
+
+/* ---- Reduced motion: everything visible, nothing moves ---- */
+
+.zjazd.is-still #hero,
+.zjazd.is-still #valley {
+  height: var(--vh);
+}
+.zjazd.is-still #plan {
+  margin-top: 0;
+}
+.zjazd.is-still .cloud img {
+  animation: none;
+}
+.zjazd.is-still #forest {
+  height: var(--vh);
+}
+.zjazd.is-still #forest .pin {
+  overflow-x: auto;
+}
+.zjazd.is-still .forest-cover {
+  position: sticky;
+  left: 0;
+  top: auto;
+  width: 100vw;
+}
+.zjazd.is-still #downhill,
+.zjazd.is-still #hero-grass-front,
+.zjazd.is-still #valley-grass-front {
+  display: none;
+}
+.zjazd.is-still #navigation,
+.zjazd.is-still #history,
+.zjazd.is-still #valley {
+  margin-top: 0;
+}
+.zjazd.is-still #valley {
+  height: calc(var(--vh) * 1.35);
+  background: #f2a7a2;
+}
+.zjazd.is-still #valley h2 {
+  top: calc(var(--vh) * .19);
+}
+.zjazd.is-still #valley-cta {
+  top: calc(var(--vh) * .5);
+}
+.zjazd.is-still #hero-lead {
+  bottom: calc(var(--vh) * .03 + 6vw);
+}
+.zjazd.is-still * {
+  transition: none !important;
+}
+
+/* ---- What the app adds to the approved mock-up ---- */
+
+.zjazd {
+  position: relative;
+  isolation: isolate;
+  overflow-anchor: none; /* moving layers must not drag the scroll position with them */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.zjazd picture {
+  display: contents;
+}
+.zjazd section:focus-visible {
+  outline: none;
+}
+.zjazd .logo {
+  min-height: 44px;
+}
+.zjazd .header-cta {
+  border: 0;
+  cursor: pointer;
+}
+.zjazd .stamp img {
+  width: auto;
+  height: auto;
+}
+.zjazd .picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zjazd .footer-links button {
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .zjazd .footer-links button:hover {
+    color: var(--leaf);
+  }
+}
+.zjazd .footer-legal a {
+  padding: 11px 0;
+  text-decoration: underline;
+}
+
+.zjazd #cloud-left {
+  width: 34vw;
+  min-width: 260px;
+  left: -6vw;
+  top: 38%;
+}
+.zjazd #cloud-right {
+  width: 24vw;
+  min-width: 190px;
+  right: 2vw;
+  top: 35%;
+}
+.zjazd .is-paused .cloud img {
+  animation-play-state: paused;
+}
+.zjazd .loop-map #charm-bell {
+  width: 21%;
+  left: -9%;
+  top: -7%;
+}
+.zjazd .loop-map #charm-butterfly {
+  width: 17%;
+  right: -5%;
+  bottom: 9%;
+}
+
+/* Parts uncovered with two opposite moves instead of clipping, which would repaint. */
+.zjazd .profile .profile-chart {
+  display: block;
+  position: relative;
+  margin-top: 8px;
+}
+.zjazd .profile .profile-chart svg {
+  margin-top: 0;
+}
+.zjazd .profile .profile-chart > svg:last-child {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.zjazd .profile .profile-done {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.zjazd .altimeter-done {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 38px;
+  height: 280px;
+  overflow: hidden;
+}
+.zjazd .altimeter .altimeter-done svg {
+  left: 4px;
+  top: 4px;
+}
+
+/* An upright screen gets only the middle of the wide paintings (see Painting.jsx). */
+@media (max-aspect-ratio: 3/4) {
+  .zjazd .world img.full,
+  .zjazd .land img {
+    left: 32%;
+    width: 50%;
+  }
+  .zjazd .land {
+    -webkit-mask-size: 50% 100%;
+    mask-size: 50% 100%;
+    -webkit-mask-position: 64% 0;
+    mask-position: 64% 0;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+  .zjazd .grass img {
+    width: 50%;
+    margin-left: 25%;
+  }
+}

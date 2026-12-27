@@ -202,7 +202,7 @@ test('odrzucona jazda nie wraca z drugiej karty także przy pełnym localStorage
   await button(second, 'Wznów jazdę').click()
   await expect(second.getByText('Jazda wstrzymana')).toBeHidden()
   await second.reload()
-  await expect(second.getByText('Zaplanuj trasę', { exact: true })).toBeVisible()
+  await expect(second.locator('header').getByRole('button', { name: 'Zaplanuj trasę' })).toBeVisible()
   await checkpoint(second)
   await expect(second.getByText('Jazda wstrzymana')).toBeHidden()
 })

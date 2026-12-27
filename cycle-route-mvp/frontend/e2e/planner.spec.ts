@@ -26,7 +26,7 @@ async function planRoute(page: Page, mobile: boolean) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Zaplanuj trasę', { exact: true }).click()
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Pomiń' }).click()
 })
 
