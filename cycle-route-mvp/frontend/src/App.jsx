@@ -4,12 +4,11 @@ import { useAuth } from './useAuth'
 import { downloadRouteAsGpx } from './exportToGpx'
 import { buildGoogleMapsDirectionsUrl, openRouteInGoogleMaps } from './exportToGoogleMaps'
 import { supabase } from './supabaseClient'
-import Footer from './components/Footer'
-import Navbar from './components/Navbar'
 import AppWindows from './components/AppWindows'
 import DesktopPlanner from './components/DesktopPlanner'
 import ChunkFallback from './components/ChunkFallback'
 import ErrorBoundary from './components/ErrorBoundary'
+import { loadLanding, prepareLanding } from './components/landing/opening'
 import { shouldShowPlannerOnboarding } from './lib/plannerOnboarding'
 import { ensureNavigableFeature } from './lib/routeRefresh'
 import { haversineMeters } from './lib/navigation'
@@ -56,7 +55,7 @@ import {
   getAsphaltSharePercent,
 } from './lib/routePreferences'
 
-const LandingPage = lazy(() => import('./components/LandingPage'))
+const LandingPage = lazy(loadLanding)
 const RideView = lazy(() => import('./RideView'))
 const MobilePlanner = lazy(() => import('./mobile/MobilePlanner'))
 // Android app (and `?mobile=1` for testing) opens straight into the planner.
@@ -68,6 +67,8 @@ const OPENS_IN_PLANNER =
 const USE_MOBILE_SHELL =
   OPENS_IN_PLANNER ||
   (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 767px)').matches))
+// A plain visit to the home page: get its files while the rest of the app is starting.
+if (!OPENS_IN_PLANNER && window.location.pathname === '/' && !window.location.search) prepareLanding()
 
 function App() {
   const {
@@ -1641,19 +1642,6 @@ function App() {
 
   return (
     <div className="relative min-h-full w-full overflow-x-clip bg-vanilla text-ink">
-      {view === 'landing' && (
-        <Navbar
-          view={view}
-          onGoHome={goToHome}
-          onStartPlanning={goToPlanner}
-          onOpenAuth={() => setShowAuthModal(true)}
-          onOpenProfile={() => setShowProfileModal(true)}
-          onLogout={logout}
-          isAuthenticated={isAuthenticated}
-          userEmail={user?.email}
-        />
-      )}
-
       {view !== 'landing' && USE_MOBILE_SHELL ? (
         <Suspense fallback={<ChunkFallback label="Ładowanie planera..." className="fixed inset-0 bg-vanilla" />}>
           <MobilePlanner
@@ -1729,20 +1717,16 @@ function App() {
           />
         </Suspense>
       ) : view === 'landing' ? (
-        <>
-          <Suspense fallback={<ChunkFallback label="Ładowanie strony..." className="min-h-[100svh]" />}>
-            <LandingPage
-              onStartPlanning={goToPlanner}
-              variant={isNativePlatform() ? 'compact' : 'full'}
-            />
-          </Suspense>
-          <Footer
+        <Suspense fallback={<ChunkFallback label="Ładowanie strony..." className="min-h-[100svh]" />}>
+          <LandingPage
+            isSignedIn={isAuthenticated}
             onStartPlanning={goToPlanner}
             onGoHome={goToHome}
+            onOpenAccount={() => (isAuthenticated ? setShowProfileModal(true) : setShowAuthModal(true))}
             onOpenPrivacy={() => setLegalDoc('privacy')}
             onOpenTerms={() => setLegalDoc('terms')}
           />
-        </>
+        </Suspense>
       ) : (
         <DesktopPlanner
           isAuthenticated={isAuthenticated}
