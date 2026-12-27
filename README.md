@@ -61,7 +61,7 @@ flowchart LR
 
 | Warstwa | Technologie |
 | --- | --- |
-| Interfejs | React 19, Vite, Tailwind CSS, Leaflet, Motion, Recharts |
+| Interfejs | React 19, Vite, Tailwind CSS, Leaflet, Motion |
 | Aplikacja mobilna | Capacitor 8 (Android) |
 | API | Node.js 22, Express |
 | Konta i dane | Supabase — Auth, Postgres, Row Level Security |
