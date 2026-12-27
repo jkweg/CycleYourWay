@@ -1,6 +1,6 @@
 # Cycle Your Way — handoff
 
-Stan na **22.12.2026**, commit `bae6579` na `main`. Zastępuje wersję z 07.10.2026 (jest w historii gita).
+Stan na **27.12.2026**: `main` po PR #29, #32, #30 i #27. Pomiary niżej są z 22.12.2026, sprzed zmian. Zastępuje wersję z 07.10.2026 (jest w historii gita).
 
 Szczegóły każdej wcześniejszej zmiany, razem z tym, co faktycznie przetestowano: [`IMPLEMENTATION_PROGRESS.md`](IMPLEMENTATION_PROGRESS.md) (pakiety 1–17). Zadania: [`PLAN.md`](PLAN.md). Zasady pracy: [`AGENTS.md`](../../AGENTS.md).
 
@@ -46,10 +46,7 @@ Znane przyczyny:
 
 - **Intro.** `LoadingScreen` trwa co najmniej 2,6 s, potem 0,45 s dokończenia i 0,72 s kurtyny, i czeka na pełne wczytanie strony. Właściciel lubi tę animację, więc skrócenie wymaga jego decyzji.
 - **Główna paczka JS: 762 kB (231 kB gzip).** `App.jsx` (ok. 2400 linii) wczytuje od razu wszystkie okna, profil, zapisane trasy i planer na komputer, także osobie, która ogląda tylko stronę główną.
-- **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu.
-- **Brak trwałej pamięci podręcznej.** Pliki z hashem w `/assets/` mają `max-age=0, must-revalidate`.
-- **Brakujący plik w `/assets/` zwraca 200 z HTML-em** zamiast 404 (reguła przekierowań w `vercel.json`), co utrudnia obsługę starych wersji po wdrożeniu.
-- **Font Great Vibes** jest importowany w `main.tsx`, ale nigdzie nieużywany.
+- **Wykres wysokości: 333 kB (99 kB gzip)** przez bibliotekę Recharts, dla jednego wykresu. Zastąpiony własnym wykresem w PR #27, bez nowego pomiaru na produkcji.
 
 ## Architektura w skrócie
 
@@ -97,12 +94,14 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 **Windows**
 - PowerShell 5.1 psuje polskie znaki i cudzysłowy w długich poleceniach. Treść commita i PR zapisuj do pliku (`git commit -F`, `gh pr create --body-file`).
 - Lokalny PostgreSQL jest blokowany przez system. Testy SQL uruchamia CI (`supabase/tests/run-local.sh`).
+- Lokalny WebKit też jest blokowany przez system (błąd 4551). Po K2 lokalnie uruchamia się tylko Chromium: `npm run test:e2e -- --project=chromium-telefon --project=chromium-komputer`. WebKit sprawdza CI.
 
 ## Wygląd: co ustalił właściciel
 
-- Kolory zostają: wanilia `#FFF4D6`, atrament `#2A1A12`, pomarańcz `#FC6C26`; dodatki: rdza, szałwia, krem.
-- Fonty: Anton (plakatowe napisy), Fraunces (nagłówki i liczby), Source Sans 3 (tekst).
-- Styl strony: odważny, plakatowy. Planer: minimalistyczny, spokojny, bez nadmiaru bieli.
+- Od 27.12.2026 obowiązuje nowa paleta, wybrana przez właściciela: mech `#606c38`, atrament `#283618`, krem `#fefae0`, ochra `#dda15e`, rdza `#bc6c25`, wino `#731414`, jezioro `#119da4`, niebo `#7ecefd`. Dodatki: mak `#ee5a36`, liść `#b5cf6b`, róż `#f6b8b0`.
+- Fonty: Anton (napisy i liczby), Source Sans 3 (tekst). Fraunces odchodzi.
+- Strona główna: malowana historia „Zjazd” sterowana przewijaniem (U11). Planer: ten sam styl, ale spokojny, bez zmian w działaniu (U12). Okna: spójne z planerem (U13).
+- Wdrożenie idzie na gałęzi `stage2/base`; do `main` trafi jednym zbiorczym PR-em, żeby produkcja nie była w połowie stara, a w połowie nowa.
 - Na telefonie mapa jest tłem, opcje są na dole, a szczegóły trasy dopiero po rozwinięciu.
 - Odrzucone: przesuwający się pasek haseł, podpis mapy stale na wierzchu, wszystko, co na siebie nachodzi albo ucina się na jego ekranie (okno ok. 1900×815).
 - Podpis źródeł mapy musi pozostać dostępny (licencje), jest pod przyciskiem „i”.
