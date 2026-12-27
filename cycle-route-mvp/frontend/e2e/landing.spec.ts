@@ -4,7 +4,8 @@ import { test } from './mocks'
 /** The opening view comes first; the page is whole once its footer is there. */
 async function openHome(page: Page) {
   await page.goto('/')
-  await expect(page.locator('.intro-screen')).toHaveCount(0)
+  // The welcome alone takes 3.8 s, too close to the usual 5 s limit on a slow machine.
+  await expect(page.locator('.intro-screen')).toHaveCount(0, { timeout: 15_000 })
   await expect(page.locator('footer')).toBeAttached()
 }
 
