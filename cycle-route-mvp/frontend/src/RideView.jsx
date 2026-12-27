@@ -117,7 +117,7 @@ function chevronIcon(bearing) {
       step,
       L.divIcon({
         className: 'cyw-route-chevron',
-        html: `<svg width="20" height="20" viewBox="0 0 20 20" style="transform:rotate(${step}deg)" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 13 L10 7 L15.5 13" fill="none" stroke="#2A1A12" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 13 L10 7 L15.5 13" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        html: `<svg width="20" height="20" viewBox="0 0 20 20" style="transform:rotate(${step}deg)" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 13 L10 7 L15.5 13" fill="none" stroke="#283618" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 13 L10 7 L15.5 13" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10],
       }),
@@ -172,13 +172,13 @@ function RouteProgress({ latLngs, cumulative, fromIndex, nextManeuverIndex }) {
   return (
     <>
       {parts.passed.length > 1 && (
-        <Polyline positions={parts.passed} interactive={false} pathOptions={{ color: '#8C6B52', weight: 5, opacity: 0.3 }} />
+        <Polyline positions={parts.passed} interactive={false} pathOptions={{ color: '#606c38', weight: 5, opacity: 0.3 }} />
       )}
       {parts.rest.length > 1 && (
-        <Polyline positions={parts.rest} interactive={false} pathOptions={{ color: '#FC6C26', weight: 5, opacity: 0.35 }} />
+        <Polyline positions={parts.rest} interactive={false} pathOptions={{ color: '#ee5a36', weight: 5, opacity: 0.35 }} />
       )}
       <Polyline positions={parts.active} interactive={false} pathOptions={{ color: '#FFFFFF', weight: 12, opacity: 0.95 }} />
-      <Polyline positions={parts.active} interactive={false} pathOptions={{ color: '#FC6C26', weight: 7, opacity: 1 }} />
+      <Polyline positions={parts.active} interactive={false} pathOptions={{ color: '#ee5a36', weight: 7, opacity: 1 }} />
       {parts.chevrons.map((chevron, index) => (
         <Marker key={index} position={chevron.position} icon={chevronIcon(chevron.bearing)} interactive={false} keyboard={false} />
       ))}
@@ -224,7 +224,7 @@ function ManeuverIcon({ type, size = 24, className }) {
 const CARD_TONES = {
   orange: 'bg-burnt-orange text-ink',
   sand: 'bg-vanilla text-ink',
-  alert: 'bg-[#FDE7DF] text-[#6E1C12]',
+  alert: 'bg-[#fbe0d8] text-[#731414]',
 }
 
 function CardRow({ icon, tone, title, children }) {
@@ -232,7 +232,7 @@ function CardRow({ icon, tone, title, children }) {
     <div className="flex items-center gap-3.5">
       <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-[18px] ${CARD_TONES[tone]}`}>{icon}</span>
       <div className="min-w-0 flex-1">
-        <p className="font-serif text-[22px] font-medium leading-tight">{title}</p>
+        <p className="font-display text-[22px] font-medium leading-tight">{title}</p>
         <p className="mt-0.5 text-sm text-vanilla-deep">{children}</p>
       </div>
     </div>
@@ -246,8 +246,8 @@ function RideButton({ label, onClick, pressed, children }) {
       aria-label={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-[0_8px_22px_rgba(42,26,18,0.16)] transition active:scale-95 ${
-        pressed ? 'bg-ink text-burnt-orange' : 'bg-white text-ink'
+      className={`grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-[0_8px_22px_rgba(40,54,24,0.16)] transition active:scale-95 ${
+        pressed ? 'bg-ink text-burnt-orange' : 'bg-cream text-ink'
       }`}
     >
       {children}
@@ -885,30 +885,30 @@ function RideView({
     return (
       <div className="fixed inset-0 z-[3000] flex items-end justify-center bg-ink/60 p-3 sm:items-center">
         <div
-          className="w-full max-w-md rounded-[28px] bg-vanilla p-5 text-ink shadow-[0_24px_60px_rgba(42,26,18,0.35)]"
+          className="w-full max-w-md rounded-[28px] bg-vanilla p-5 text-ink shadow-[0_24px_60px_rgba(40,54,24,0.35)]"
           style={{ marginBottom: 'var(--safe-area-inset-bottom,env(safe-area-inset-bottom))' }}
         >
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#6B4E3D]">Koniec jazdy</p>
-          <h2 className="mt-1 font-serif text-[28px] font-medium leading-tight">{routeName || 'Trasa'}</h2>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#4d5a2b]">Koniec jazdy</p>
+          <h2 className="mt-1 font-display text-[28px] font-medium leading-tight">{routeName || 'Trasa'}</h2>
           <dl className="mt-4 grid grid-cols-3 gap-2">
             {[
               ['Dystans', formatDistance(rideSummary.distanceMeters)],
               ['Czas', formatDuration(rideSummary.durationSeconds)],
-              ['Średnia', rideSummary.avgSpeedKmh > 0 ? `${rideSummary.avgSpeedKmh.toFixed(1)} km/h` : '—'],
+              ['Średnia', rideSummary.avgSpeedKmh > 0 ? `${rideSummary.avgSpeedKmh.toFixed(1).replace('.', ',')} km/h` : '—'],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl bg-white p-3">
-                <dt className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#6B4E3D]">{label}</dt>
+              <div key={label} className="rounded-2xl bg-cream p-3">
+                <dt className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#4d5a2b]">{label}</dt>
                 <dd className="mt-0.5 text-base font-bold tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
           {resumeDraft?.status === 'completed' && !saveRideError && (
-            <p className="mt-3 rounded-2xl bg-sage-soft px-3.5 py-2.5 text-sm text-[#1F4D3B]">
+            <p className="mt-3 rounded-2xl bg-sage-soft px-3.5 py-2.5 text-sm text-[#3f4a1f]">
               Odzyskano niezapisaną jazdę z tego urządzenia.
             </p>
           )}
           {saveRideError && (
-            <p role="alert" className="mt-3 rounded-2xl border border-[#E9A08A] bg-[#FDE7DF] px-3.5 py-2.5 text-sm text-[#6E1C12]">
+            <p role="alert" className="mt-3 rounded-2xl border border-[#eba391] bg-[#fbe0d8] px-3.5 py-2.5 text-sm text-[#731414]">
               {saveRideError}
             </p>
           )}
@@ -980,7 +980,7 @@ function RideView({
             Przelicz trasę do celu
           </button>
         )}
-        {recalcError && <p className="rounded-2xl bg-[#FDE7DF] px-3.5 py-2 text-sm text-[#6E1C12]">{recalcError}</p>}
+        {recalcError && <p className="rounded-2xl bg-[#fbe0d8] px-3.5 py-2 text-sm text-[#731414]">{recalcError}</p>}
       </div>
     )
   } else if (navState?.isArriving) {
@@ -996,7 +996,7 @@ function RideView({
           <ManeuverIcon type={nextManeuver.type} size={38} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-serif text-[34px] font-semibold leading-none tabular-nums">
+          <p className="font-display text-[34px] normal-case leading-none tabular-nums">
             {formatDistance(navState.distanceToManeuver)}
           </p>
           <p className="mt-1 truncate text-[15px] text-vanilla-deep">
@@ -1014,7 +1014,7 @@ function RideView({
   }
 
   return (
-    <div className="fixed inset-0 z-[3000] overflow-hidden bg-[#EFE3C4] font-sans text-ink">
+    <div className="fixed inset-0 z-[3000] overflow-hidden bg-[#eef0cf] font-sans text-ink">
       <div className="absolute inset-0">
         <MapContainer
           center={[52.0, 19.2]}
@@ -1039,7 +1039,7 @@ function RideView({
             <CircleMarker
               center={[destination.lat, destination.lng]}
               radius={9}
-              pathOptions={{ color: '#FFFFFF', weight: 3, fillColor: '#2A1A12', fillOpacity: 1 }}
+              pathOptions={{ color: '#FFFFFF', weight: 3, fillColor: '#283618', fillOpacity: 1 }}
             />
           )}
           {userPos && (
@@ -1063,17 +1063,17 @@ function RideView({
         className="pointer-events-none absolute inset-x-3 top-0 z-[3001] space-y-2"
         style={{ paddingTop: 'calc(var(--safe-area-inset-top,env(safe-area-inset-top)) + 10px)' }}
       >
-        <section aria-label="Następny manewr" aria-live="polite" className="pointer-events-auto rounded-[26px] bg-ink p-4 text-white shadow-[0_18px_40px_rgba(42,26,18,0.35)]">
+        <section aria-label="Następny manewr" aria-live="polite" className="pointer-events-auto rounded-[26px] bg-ink p-4 text-vanilla shadow-[0_18px_40px_rgba(40,54,24,0.35)]">
           {status}
           {!isPaused && userPos && nextManeuver && followingManeuver && !navState?.isOffRoute && (
             <p className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2.5 text-[13px] text-vanilla-deep">
-              <span className="font-semibold text-white">Potem</span>
+              <span className="font-semibold text-vanilla">Potem</span>
               <ManeuverIcon type={followingManeuver.type} size={16} className="shrink-0 text-burnt-orange" />
               <span className="truncate">{followingManeuver.instruction || getManeuverVisual(followingManeuver.type).label}</span>
             </p>
           )}
           {draftStorageError && (
-            <p role="alert" className="mt-3 rounded-2xl bg-[#FDE7DF] px-3.5 py-2 text-sm text-[#6E1C12]">
+            <p role="alert" className="mt-3 rounded-2xl bg-[#fbe0d8] px-3.5 py-2 text-sm text-[#731414]">
               {draftStorageError}
             </p>
           )}
@@ -1085,7 +1085,7 @@ function RideView({
           </RideButton>
           <span className="flex-1" />
           {userPos && !isPaused && (
-            <span className="flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3 text-xs font-semibold text-ink shadow-[0_6px_16px_rgba(42,26,18,0.14)]">
+            <span className="flex h-9 items-center gap-1.5 rounded-full bg-white/95 px-3 text-xs font-semibold text-ink shadow-[0_6px_16px_rgba(40,54,24,0.14)]">
               <span className={`h-2 w-2 rounded-full ${gpsSearching ? 'bg-burnt-orange' : 'bg-sage'}`} />
               {gpsSearching ? 'Słaby GPS' : `GPS${accuracy ? ` ±${Math.round(accuracy)} m` : ''}`}
             </span>
@@ -1110,7 +1110,7 @@ function RideView({
           <button
             type="button"
             onClick={() => setFollow(true)}
-            className="pointer-events-auto mr-3 flex h-11 items-center gap-2 self-end rounded-full bg-ink px-4 text-sm font-bold text-white shadow-[0_8px_22px_rgba(42,26,18,0.25)]"
+            className="pointer-events-auto mr-3 flex h-11 items-center gap-2 self-end rounded-full bg-ink px-4 text-sm font-bold text-vanilla shadow-[0_8px_22px_rgba(40,54,24,0.25)]"
           >
             <IconCurrentLocation size={18} stroke={2.2} className="text-burnt-orange" />
             Wyśrodkuj
@@ -1119,12 +1119,12 @@ function RideView({
 
         <section
           aria-label="Postęp jazdy"
-          className="pointer-events-auto rounded-t-[24px] bg-vanilla px-4 pt-3 shadow-[0_-10px_30px_rgba(42,26,18,0.16)]"
+          className="pointer-events-auto rounded-t-[24px] bg-vanilla px-4 pt-3 shadow-[0_-10px_30px_rgba(40,54,24,0.16)]"
           style={{ paddingBottom: 'calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom)) + 14px)' }}
         >
           {showManeuverList && (
-            <div className="mb-3 max-h-[40dvh] overflow-y-auto rounded-[20px] bg-white p-2">
-              <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#6B4E3D]">
+            <div className="mb-3 max-h-[40dvh] overflow-y-auto rounded-[20px] bg-cream p-2">
+              <p className="px-2 pb-1 pt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#4d5a2b]">
                 Manewry ({maneuvers.length})
               </p>
               {maneuvers.length === 0 ? (
@@ -1146,7 +1146,7 @@ function RideView({
                           <span className="block truncate font-semibold">
                             {maneuver.instruction || getManeuverVisual(maneuver.type).label}
                           </span>
-                          <span className="text-xs text-[#6B4E3D]">
+                          <span className="text-xs text-[#4d5a2b]">
                             {formatDistance(maneuver.distance)}
                             {maneuver.name ? ` · ${maneuver.name}` : ''}
                           </span>
@@ -1170,22 +1170,22 @@ function RideView({
             <div className="h-full rounded-full bg-burnt-orange transition-[width] duration-500 ease-out" style={{ width: `${progress}%` }} />
           </div>
           <div className="mt-3 flex items-end gap-3">
-            <p className="whitespace-nowrap font-serif text-[32px] font-semibold leading-none tabular-nums">
+            <p className="whitespace-nowrap font-display text-[32px] normal-case leading-none tabular-nums">
               {remaining}
-              <span className="ml-1 font-sans text-[11px] font-bold uppercase tracking-[0.06em] text-[#6B4E3D]">do celu</span>
+              <span className="ml-1 font-sans text-[11px] font-bold uppercase tracking-[0.06em] text-[#4d5a2b]">do celu</span>
             </p>
             <span className="flex-1" />
             <p className="whitespace-nowrap text-right">
               <strong className="block text-[15px] leading-tight tabular-nums">
                 {navState ? formatDuration(navState.remainingSeconds) : '—'}
               </strong>
-              <span className="text-[11px] text-[#6B4E3D]">czas</span>
+              <span className="text-[11px] text-[#4d5a2b]">czas</span>
             </p>
             <p className="whitespace-nowrap text-right">
               <strong className="block text-[15px] leading-tight tabular-nums">
                 {gpsSpeed != null ? Math.round(gpsSpeed * 3.6) : '—'}
               </strong>
-              <span className="text-[11px] text-[#6B4E3D]">km/h</span>
+              <span className="text-[11px] text-[#4d5a2b]">km/h</span>
             </p>
           </div>
           <div className="mt-3 flex items-center gap-2">
@@ -1194,7 +1194,7 @@ function RideView({
               onClick={togglePause}
               aria-pressed={isPaused}
               className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-base font-bold ${
-                isPaused ? 'bg-burnt-orange text-ink shadow-[0_10px_22px_rgba(224,85,24,0.26)]' : 'bg-ink text-white'
+                isPaused ? 'bg-burnt-orange text-ink shadow-[0_10px_22px_rgba(96,108,56,0.26)]' : 'bg-ink text-vanilla'
               }`}
             >
               {isPaused ? <IconPlayerPlay size={18} fill="currentColor" /> : <IconPlayerPause size={18} fill="currentColor" />}
@@ -1205,14 +1205,14 @@ function RideView({
               aria-label={showCredits ? 'Ukryj źródła mapy' : 'Źródła mapy i tras'}
               aria-expanded={showCredits}
               onClick={() => setShowCredits((value) => !value)}
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white font-serif text-base font-semibold italic text-ink-muted"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-cream text-base font-bold italic text-ink-muted"
             >
               i
             </button>
           </div>
           {showCredits && (
             <p
-              className="mt-2 text-[11px] leading-snug text-[#6B4E3D] [&_a]:underline"
+              className="mt-2 text-[11px] leading-snug text-[#4d5a2b] [&_a]:underline"
               // Our own constant credits string (mapTiles.ts), not user content.
               dangerouslySetInnerHTML={{ __html: getMapTileLayer().attribution }}
             />

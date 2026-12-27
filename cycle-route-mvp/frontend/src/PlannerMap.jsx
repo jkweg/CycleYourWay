@@ -2,15 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { AttributionControl, CircleMarker, GeoJSON, MapContainer, Marker, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import { createViaMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
+import { createViaMarkerIcon, plannerEndMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
 import { getMapTileLayer } from './lib/mapTiles'
 import './lib/leafletUnload'
 import { Notice } from './components/ui/controls'
 
 const TILES_TIMEOUT_MS = 10_000
 
+// The transparent fill tells the edge apart from the route line itself (fill="none").
+const ROUTE_EDGE = { color: '#fffdf1', weight: 10, opacity: 0.9, fill: true, fillOpacity: 0 }
+const OTHER_ROUTE = { color: '#7d8a94', weight: 4, opacity: 0.7, fill: false }
+
 // Background tiles that report when none of them arrive (error or silence).
-function MapTiles({ layerRef, onFailedChange }) {
+function MapTiles({ layerRef, onFailedChange, onReady }) {
   const { attribution, url, maxZoom } = getMapTileLayer()
   const timerRef = useRef(0)
   const loadedRef = useRef(false)
@@ -38,10 +42,11 @@ function MapTiles({ layerRef, onFailedChange }) {
       },
       load: () => {
         window.clearTimeout(timerRef.current)
-        if (!loadedRef.current) onFailedChange(true)
+        if (loadedRef.current) onReady?.()
+        else onFailedChange(true)
       },
     }),
-    [onFailedChange]
+    [onFailedChange, onReady]
   )
 
   return (
@@ -259,6 +264,7 @@ function PlannerMap({
   // pinch-zoom only, and routes are framed between the floating UI.
   fullscreen = false,
   fitPadding = null,
+  onReady,
 }) {
   const preferLock = usePreferMapLock() && !fullscreen
   const [unlocked, setUnlocked] = useState(false)
@@ -268,6 +274,7 @@ function PlannerMap({
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [tilesFailed, setTilesFailed] = useState(false)
   const tileLayerRef = useRef(null)
+  const chosenRoute = routeGeoJson?.features?.[selectedRouteIndex]
 
   useEffect(() => {
     if (!creditsOpen) return undefined
@@ -287,7 +294,7 @@ function PlannerMap({
           aria-label={creditsOpen ? 'Ukryj źródła mapy' : 'Źródła mapy i tras'}
           aria-expanded={creditsOpen}
           onClick={() => setCreditsOpen((open) => !open)}
-          className="absolute right-4 z-[1000] grid h-7 w-7 place-items-center rounded-full bg-cream/90 font-serif text-sm font-semibold italic text-ink-muted shadow-[0_2px_8px_rgba(42,26,18,0.16)]"
+          className="absolute right-4 z-[1000] tap grid h-7 w-7 place-items-center rounded-full bg-cream/90 text-sm font-bold italic text-ink-muted shadow-[0_2px_8px_rgba(40,54,24,0.16)]"
           style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 64px)' }}
         >
           i
@@ -313,7 +320,7 @@ function PlannerMap({
           insets={fitPadding}
         />
         <RouteFitBounds routeGeoJson={selectedRouteGeoJson} fitPadding={fitPadding} />
-        <MapTiles layerRef={tileLayerRef} onFailedChange={setTilesFailed} />
+        <MapTiles layerRef={tileLayerRef} onFailedChange={setTilesFailed} onReady={onReady} />
         <DraggableMarker
           point={startPoint}
           icon={plannerMarkerIcon}
@@ -337,7 +344,7 @@ function PlannerMap({
         {routeMode === 'AtoB' && (
           <DraggableMarker
             point={endPoint}
-            icon={plannerMarkerIcon}
+            icon={plannerEndMarkerIcon}
             enabled={interactive && !markersLocked}
             onDragEnd={markersLocked ? undefined : onEndDrag}
           />
@@ -358,23 +365,23 @@ function PlannerMap({
             />
           </>
         )}
+        {/* Under the chosen route: its light edge and the other routes. One shared pane keeps the map light. */}
         {routeGeoJson?.features?.map((feature, index) => (
           <GeoJSON
             key={`route-${routeDisplayKey}-${index}`}
             data={feature}
             eventHandlers={{ add: drawRouteIn }}
-            style={{
-              color:
-                selectedRouteIndex === index
-                  ? routeMode === 'Loop' && !fullscreen
-                    ? '#7a6248'
-                    : '#FC6C26'
-                  : '#94a3b8',
-              weight: selectedRouteIndex === index ? 6 : 4,
-              opacity: selectedRouteIndex === index ? 0.95 : 0.7,
-            }}
+            style={selectedRouteIndex === index ? ROUTE_EDGE : OTHER_ROUTE}
           />
         ))}
+        {chosenRoute && (
+          <GeoJSON
+            key={`chosen-${routeDisplayKey}-${selectedRouteIndex}`}
+            data={chosenRoute}
+            eventHandlers={{ add: drawRouteIn }}
+            style={{ color: '#ee5a36', weight: 6, opacity: 1 }}
+          />
+        )}
       </MapContainer>
 
       {tilesFailed && (
@@ -402,9 +409,9 @@ function PlannerMap({
         <button
           type="button"
           onClick={() => setUnlocked(true)}
-          className="absolute inset-0 z-[1000] flex items-center justify-center bg-[#4a3226]/35 px-4 backdrop-blur-[1px]"
+          className="absolute inset-0 z-[1000] flex items-center justify-center bg-[#283618]/35 px-4 backdrop-blur-[1px]"
         >
-          <span className="rounded-2xl border border-[#C4A574] bg-[#FFF4D6] px-5 py-3 text-center text-sm font-semibold text-[#4a3226] shadow-lg">
+          <span className="rounded-2xl border border-[#d5c98f] bg-[#fefae0] px-5 py-3 text-center text-sm font-semibold text-[#283618] shadow-lg">
             Dotknij, aby używać mapy
             <span className="mt-1 block text-xs font-normal text-stone-600">
               {markersLocked
@@ -419,7 +426,7 @@ function PlannerMap({
         <button
           type="button"
           onClick={() => setUnlocked(false)}
-          className="absolute right-3 top-3 z-[1000] rounded-xl border border-[#C4A574] bg-[#FFF4D6]/95 px-3 py-2 text-xs font-semibold text-[#4a3226] shadow-md"
+          className="absolute right-3 top-3 z-[1000] min-h-11 rounded-xl border border-[#d5c98f] bg-[#fefae0]/95 px-3 py-2 text-xs font-semibold text-[#283618] shadow-md"
         >
           Zablokuj mapę
         </button>

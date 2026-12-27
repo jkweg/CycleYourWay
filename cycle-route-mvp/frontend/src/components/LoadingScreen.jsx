@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BikeShapes, BrandMark } from './brand/BikeGlyph'
+import { Contours } from './ui/ornaments'
 import { prefersReducedMotion } from '../lib/intro'
 import { BIKE_SIZE, easeInOutCubic, placeOnPath } from '../lib/routeMotion'
 
@@ -132,33 +133,14 @@ function LoadingScreen({ onComplete }) {
       aria-valuenow={percent}
       aria-label="Ładowanie Cycle Your Way"
     >
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <g fill="none" stroke="rgba(252,108,38,0.14)" strokeWidth="1">
-          <path d="M-40 140 C 220 60 420 220 700 150 S 1180 40 1500 130" />
-          <path d="M-40 180 C 230 100 430 260 700 190 S 1190 80 1500 170" />
-          <path d="M-40 222 C 240 142 440 300 700 232 S 1200 122 1500 212" />
-          <path d="M-40 690 C 260 610 520 780 820 700 S 1240 600 1500 680" />
-          <path d="M-40 732 C 270 652 530 822 830 742 S 1250 642 1500 722" />
-          <path d="M-40 776 C 280 696 540 866 840 786 S 1260 686 1500 766" />
-        </g>
-        <g fill="none" stroke="rgba(143,198,168,0.16)" strokeWidth="1">
-          <ellipse cx="1180" cy="330" rx="150" ry="70" />
-          <ellipse cx="1180" cy="330" rx="96" ry="42" />
-          <ellipse cx="1180" cy="330" rx="44" ry="18" />
-        </g>
-      </svg>
+      <Contours dark />
 
       <header
         className="relative flex items-center justify-between px-6 pb-4 sm:px-16"
         style={{ paddingTop: 'max(2rem, calc(var(--safe-area-inset-top,env(safe-area-inset-top)) + 1rem))' }}
       >
-        <div className="flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-white">
-          <BrandMark color="#FC6C26" />
+        <div className="flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-vanilla">
+          <BrandMark />
           <span className="hidden sm:inline">Cycle Your Way</span>
         </div>
         <div className="flex items-center gap-2.5 text-sm text-vanilla/80">
@@ -171,7 +153,7 @@ function LoadingScreen({ onComplete }) {
         <p className="cyw-rise text-xs font-semibold uppercase tracking-[0.32em] text-burnt-orange sm:text-sm">
           Witaj w drodze
         </p>
-        <h1 className="cyw-letters-go font-serif text-[clamp(4rem,10vw,8rem)] font-medium leading-[0.95] tracking-[-0.02em] text-white">
+        <h1 className="cyw-letters-go font-display text-[clamp(4rem,10vw,8rem)] leading-[0.98] text-vanilla">
           <span className="sr-only">Cycle Your Way</span>
           <span aria-hidden="true">
             {[...'Cycle'].map((char, index) => (
@@ -185,7 +167,7 @@ function LoadingScreen({ onComplete }) {
                 {char}
               </span>
             ))}{' '}
-            <span className="italic text-burnt-orange">
+            <span className="text-burnt-orange">
               {[...'Way'].map((char, index) => (
                 <span key={`w${index}`} className="cyw-letter" style={{ '--i': index + 9 }}>
                   {char}
@@ -225,21 +207,21 @@ function LoadingScreen({ onComplete }) {
             d={route.d}
             pathLength="1000"
             fill="none"
-            stroke="#FC6C26"
+            stroke="#ee5a36"
             strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray="1000"
             strokeDashoffset="1000"
           />
           {route.waypoints.map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="#FFFFFF" stroke="#FC6C26" strokeWidth="3" />
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="#FFFFFF" stroke="#ee5a36" strokeWidth="3" />
           ))}
           <g ref={riderRef}>
             <BikeShapes
               tire="#FFFFFF"
               spoke="rgba(255,244,214,0.55)"
-              frame="#FC6C26"
-              hub="#2A1A12"
+              frame="#ee5a36"
+              hub="#283618"
               spinning
             />
           </g>
@@ -253,13 +235,13 @@ function LoadingScreen({ onComplete }) {
         <button
           type="button"
           onClick={skip}
-          className="min-h-11 rounded-full px-1 text-xs font-semibold uppercase tracking-[0.18em] text-vanilla/70 transition hover:text-white"
+          className="min-h-11 rounded-full px-1 text-xs font-semibold uppercase tracking-[0.18em] text-vanilla/70 transition hover:text-vanilla"
         >
           Pomiń
         </button>
         <div className="flex items-end gap-3">
           <span className="pb-2 text-xs uppercase tracking-[0.18em] text-vanilla/80">Ładowanie</span>
-          <span className="font-display text-[clamp(3.5rem,9vw,7rem)] leading-[0.8] tabular-nums text-white">
+          <span className="font-display text-[clamp(3.5rem,9vw,7rem)] leading-[0.8] tabular-nums text-vanilla">
             {percent}
             <span className="text-burnt-orange">%</span>
           </span>

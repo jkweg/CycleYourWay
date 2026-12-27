@@ -1614,7 +1614,7 @@ function App() {
           exitRide()
         }}
       >
-      <Suspense fallback={<ChunkFallback label="Ładowanie nawigacji..." className="fixed inset-0 z-[3000] bg-[#2c1e16] text-orange-100" />}>
+      <Suspense fallback={<ChunkFallback label="Ładowanie nawigacji..." className="fixed inset-0 z-[3000] bg-[#283618] text-orange-100" />}>
         <RideView
           key={rideSessionKey}
           feature={rideRoute.feature}
@@ -1863,7 +1863,7 @@ function App() {
 
       {isPreparingRide && (
         <div className="fixed inset-0 z-[2500] flex items-center justify-center bg-ink/35" role="status">
-          <div className="flex items-center gap-3 rounded-full bg-ink py-3 pl-4 pr-6 text-[15px] font-semibold text-white shadow-[0_20px_50px_rgba(42,26,18,0.35)]">
+          <div className="flex items-center gap-3 rounded-full bg-ink py-3 pl-4 pr-6 text-[15px] font-semibold text-vanilla shadow-[0_20px_50px_rgba(40,54,24,0.35)]">
             <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-[2.5px] border-white/25 border-t-burnt-orange [animation-duration:0.65s]" />
             Przygotowuję nawigację…
           </div>

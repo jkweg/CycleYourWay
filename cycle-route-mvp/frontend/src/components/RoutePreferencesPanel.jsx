@@ -3,6 +3,7 @@ import {
   RIDE_STYLES,
 } from '../lib/routePreferences'
 import CollapsibleSection from './CollapsibleSection'
+import { RIDE_STYLE_COLORS } from '../lib/ornaments'
 
 function PreferenceSegment({ label, options, value, onChange, name }) {
   const columnsClass =
@@ -16,7 +17,7 @@ function PreferenceSegment({ label, options, value, onChange, name }) {
     <div>
       <p className="mb-1.5 text-sm font-semibold text-stone-800">{label}</p>
       <div
-        className={`grid gap-1 rounded-xl border border-[#C4A574]/60 bg-white/50 p-1 ${columnsClass}`}
+        className={`grid gap-1.5 ${columnsClass}`}
         role="radiogroup"
         aria-label={label}
       >
@@ -30,10 +31,11 @@ function PreferenceSegment({ label, options, value, onChange, name }) {
               aria-checked={selected}
               title={option.hint}
               onClick={() => onChange(option.id)}
-              className={`rounded-lg px-2 py-2 text-center text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FC6C26]/40 ${
+              style={selected ? { background: RIDE_STYLE_COLORS[option.id] || '#b5cf6b' } : undefined}
+              className={`tap min-h-9 rounded-full px-2 py-2 text-center text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage/40 ${
                 selected
-                  ? 'bg-[#FC6C26] text-white shadow-sm'
-                  : 'text-stone-700 hover:bg-[#FFF8E8]'
+                  ? 'text-ink shadow-[inset_0_0_0_2px_#283618]'
+                  : 'bg-vanilla-deep/70 text-stone-700 hover:bg-vanilla-deep'
               }`}
             >
               {option.label}
@@ -85,22 +87,22 @@ function RoutePreferencesPanel({
         onChange={onClimbPreferenceChange}
       />
 
-      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-stone-800">
+      <label className="tap flex cursor-pointer items-center gap-3 text-sm font-medium text-stone-800">
         <input
           type="checkbox"
           checked={preferAsphalt}
           onChange={(event) => onPreferAsphaltChange(event.target.checked)}
-          className="h-4 w-4 accent-[#FC6C26]"
+          className="h-4 w-4 accent-wine"
         />
         Preferuj asfalt
       </label>
 
-      <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-stone-800">
+      <label className="tap flex cursor-pointer items-center gap-3 text-sm font-medium text-stone-800">
         <input
           type="checkbox"
           checked={avoidMainRoads}
           onChange={(event) => onAvoidMainRoadsChange(event.target.checked)}
-          className="h-4 w-4 accent-[#FC6C26]"
+          className="h-4 w-4 accent-wine"
         />
         Unikaj dróg głównych
       </label>

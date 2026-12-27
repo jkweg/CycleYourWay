@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'motion/react'
 import { IconX } from '@tabler/icons-react'
+import { HeaderArt } from './ornaments'
 
 const PHONE_QUERY = '(max-width: 639px)'
 const DRAWER_EASE = [0.32, 0.72, 0, 1]
@@ -31,10 +32,27 @@ function usePhoneLayout() {
   return phone
 }
 
+// Below this visible height (a low screen or an open phone keyboard) the coloured header shrinks.
+const LOW_HEIGHT = 600
+
+function useLowViewport() {
+  const read = () => (window.visualViewport?.height ?? window.innerHeight) < LOW_HEIGHT
+  const [low, setLow] = useState(read)
+  useEffect(() => {
+    const target = window.visualViewport ?? window
+    const sync = () => setLow(read())
+    target.addEventListener('resize', sync)
+    return () => target.removeEventListener('resize', sync)
+  }, [])
+  return low
+}
+
 /**
  * Dialog in the app's style: a bottom sheet on phones (drag the handle down to
  * close), a centred card from `sm` up. Escape closes it, focus moves in and
- * back out, and the page behind does not scroll.
+ * back out, and the page behind does not scroll. With `header` the title sits on
+ * a coloured background with contour lines, a wavy edge and one sticker. On low screens the
+ * sticker and the description give way to the content, unless `keepDescription` is set.
  *
  * @param {{
  *   open: boolean,
@@ -46,14 +64,16 @@ function usePhoneLayout() {
  *   footer?: import('react').ReactNode,
  *   size?: 'sm' | 'md' | 'lg',
  *   tone?: 'vanilla' | 'ink',
+ *   header?: { color: string, sticker?: 'kask' | 'mapa' | 'kubek', keepDescription?: boolean },
  * }} props
  */
-function Sheet({ open, onClose, eyebrow, title, description, children, footer, size = 'md', tone = 'vanilla' }) {
+function Sheet({ open, onClose, eyebrow, title, description, children, footer, size = 'md', tone = 'vanilla', header }) {
   const titleId = useId()
   const descriptionId = useId()
   const panelRef = useRef(null)
   const dragControls = useDragControls()
   const phone = usePhoneLayout()
+  const low = useLowViewport()
   const reduceMotion = useReducedMotion()
   const onCloseRef = useRef(onClose)
 
@@ -126,45 +146,81 @@ function Sheet({ open, onClose, eyebrow, title, description, children, footer, s
             onDragEnd={(_, info) => {
               if (info.offset.y > DISMISS_DISTANCE || info.velocity.y > DISMISS_VELOCITY) onClose?.()
             }}
-            className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] shadow-[0_-16px_50px_rgba(42,26,18,0.25)] outline-none sm:max-h-[88vh] sm:rounded-[28px] sm:shadow-[0_30px_80px_rgba(42,26,18,0.35)] ${surface} ${WIDTHS[size] || WIDTHS.md}`}
+            className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] shadow-[0_-16px_50px_rgba(40,54,24,0.25)] outline-none sm:max-h-[88vh] sm:rounded-[28px] sm:shadow-[0_30px_80px_rgba(40,54,24,0.35)] ${surface} ${WIDTHS[size] || WIDTHS.md}`}
           >
             <div
-              className="flex shrink-0 touch-none justify-center pt-2.5 sm:hidden"
-              onPointerDown={(event) => dragControls.start(event)}
+              className={
+                header
+                  ? `relative shrink-0 overflow-hidden rounded-t-[28px] ${low ? 'pb-3.5' : `pb-6 sm:pb-7 ${header.sticker ? 'min-h-[150px] sm:min-h-[160px]' : ''}`}`
+                  : 'shrink-0 pb-3'
+              }
+              style={header && { background: header.color }}
             >
-              <span className={`h-1 w-10 rounded-full ${tone === 'ink' ? 'bg-white/25' : 'bg-sand'}`} />
-            </div>
-            <div className="flex shrink-0 items-start gap-4 px-5 pb-3 pt-3 sm:px-7 sm:pt-6">
-              <div className="min-w-0 flex-1">
-                {eyebrow && (
-                  <p className={`text-[11px] font-bold uppercase tracking-[0.14em] ${tone === 'ink' ? 'text-burnt-orange' : 'text-rust'}`}>
-                    {eyebrow}
-                  </p>
-                )}
-                {title && (
-                  <h2 id={titleId} className="mt-1 font-serif text-[26px] font-medium leading-tight sm:text-[30px]">
-                    {title}
-                  </h2>
-                )}
-                {description && (
-                  <p id={descriptionId} className={`mt-1.5 text-[15px] leading-relaxed ${tone === 'ink' ? 'text-vanilla-deep' : 'text-ink-muted'}`}>
-                    {description}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                data-sheet-close
-                onClick={onClose}
-                aria-label="Zamknij"
-                className={`press grid h-10 w-10 shrink-0 place-items-center rounded-full ${
-                  tone === 'ink' ? 'bg-white/10 text-white' : 'bg-white text-ink shadow-[0_4px_14px_rgba(42,26,18,0.08)]'
-                }`}
+              {header && (
+                <HeaderArt
+                  sticker={low ? undefined : header.sticker}
+                  stickerClassName="bottom-3 right-4 h-[72px] w-[72px] rotate-6 sm:right-6 sm:h-[84px] sm:w-[84px]"
+                />
+              )}
+              <div
+                className="relative flex touch-none justify-center pt-2.5 sm:hidden"
+                onPointerDown={(event) => dragControls.start(event)}
               >
-                <IconX size={18} stroke={2.4} />
-              </button>
+                <span
+                  className={`h-1 w-10 rounded-full ${tone === 'ink' ? 'bg-white/25' : header ? 'bg-ink/30' : 'bg-sand'}`}
+                />
+              </div>
+              <div className={`relative flex items-start gap-4 pl-5 pr-4 pt-2 sm:pl-7 sm:pr-5 ${low ? 'sm:pt-3' : 'sm:pt-5'}`}>
+                <div className="min-w-0 flex-1 pt-1">
+                  {eyebrow && !(header && low) && (
+                    <p
+                      className={
+                        header
+                          ? 'inline-flex items-center gap-2 rounded-full bg-cream/85 px-2.5 py-1 text-[12px] font-bold text-ink'
+                          : `text-[11px] font-bold uppercase tracking-[0.14em] ${tone === 'ink' ? 'text-leaf' : 'text-rust'}`
+                      }
+                    >
+                      {header && <span className="h-1.5 w-1.5 rounded-full bg-poppy" />}
+                      {eyebrow}
+                    </p>
+                  )}
+                  {title && (
+                    <h2
+                      id={titleId}
+                      className={`font-display text-[27px] [overflow-wrap:anywhere] sm:text-[31px] ${
+                        header ? `mt-1 line-clamp-2 leading-[1.3] ${header.sticker && !low ? 'pr-5' : ''}` : 'mt-1 leading-[1.15]'
+                      }`}
+                    >
+                      {title}
+                    </h2>
+                  )}
+                  {description && (
+                    <p
+                      id={descriptionId}
+                      className={`text-[15px] ${
+                        header
+                          ? `mt-1 leading-[1.35] text-ink [overflow-wrap:anywhere] ${low && !header.keepDescription ? 'sr-only' : ''} ${header.sticker ? 'pr-9 sm:pr-12' : ''}`
+                          : `mt-1.5 leading-relaxed ${tone === 'ink' ? 'text-vanilla-deep' : 'text-ink-muted'}`
+                      }`}
+                    >
+                      {description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  data-sheet-close
+                  onClick={onClose}
+                  aria-label="Zamknij"
+                  className={`press grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+                    tone === 'ink' ? 'bg-white/10 text-vanilla' : 'bg-cream text-ink shadow-[0_4px_14px_rgba(40,54,24,0.08)]'
+                  }`}
+                >
+                  <IconX size={18} stroke={2.4} />
+                </button>
+              </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-7 sm:pb-7">{children}</div>
+            <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 sm:px-7 sm:pb-7 ${header ? 'pt-2' : ''}`}>{children}</div>
             {footer && (
               <div
                 className="shrink-0 border-t border-ink/10 px-5 pt-3 sm:px-7"

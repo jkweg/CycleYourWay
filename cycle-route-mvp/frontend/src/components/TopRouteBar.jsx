@@ -7,9 +7,9 @@ function TopRouteBar() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[10000] h-[3px] bg-burnt-orange/15"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[10000] h-[3px] bg-poppy/15"
     >
-      <div className="cyw-topbar h-full rounded-r-full bg-burnt-orange" onAnimationEnd={() => setDone(true)} />
+      <div className="cyw-topbar h-full rounded-r-full bg-poppy" onAnimationEnd={() => setDone(true)} />
     </div>
   )
 }

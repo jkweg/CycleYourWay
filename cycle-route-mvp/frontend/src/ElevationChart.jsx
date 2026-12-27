@@ -15,8 +15,8 @@ const LABEL_OFFSET = 8
 const LINE_HEIGHT = 1.5
 /** Siatka jest rzadsza niż opisy: odstępy liczymy jak dla tekstu 16 px. */
 const GRID_FONT_SIZE = 16
-const LABEL_COLOR = '#4c4338'
-const LINE_COLOR = '#7a6248'
+const LABEL_COLOR = '#3f4a2a'
+const LINE_COLOR = '#606c38'
 
 const LAYOUT = {
   compact: { fontSize: 10, top: 4, right: 4, bottom: 0, xAxisHeight: 22, yAxisWidth: 38 },
@@ -73,7 +73,7 @@ function buildGeometry(profile, { width, height, fontFamily }, layout) {
     x: indexToX(index, profile.length, plot),
     y: toY(point.elevation),
   }))
-  const xTicks = profile.map((point, index) => ({ at: points[index].x, label: `${point.distance} km` }))
+  const xTicks = profile.map((point, index) => ({ at: points[index].x, label: `${String(point.distance).replace('.', ',')} km` }))
   const yTicks = yValues.map((tick) => ({ ...tick, at: toY(tick.value) })).reverse()
   const fitX = (size) => fitLabels(xTicks, (tick) => textWidth(tick.label, size, fontFamily), width, true)
   const fitY = (size) => fitLabels(yTicks, () => size * LINE_HEIGHT, height)
@@ -102,8 +102,8 @@ function ChartBody({ geometry, fontSize, gradientId }) {
     <>
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="5%" stopColor="#FC6C26" stopOpacity={0.42} />
-          <stop offset="95%" stopColor="#FC6C26" stopOpacity={0.08} />
+          <stop offset="5%" stopColor="#b5cf6b" stopOpacity={0.85} />
+          <stop offset="95%" stopColor="#b5cf6b" stopOpacity={0.2} />
         </linearGradient>
       </defs>
       <g stroke="#d9ddcf" strokeDasharray="3 3">
@@ -150,12 +150,12 @@ function Tooltip({ point, at, plot }) {
       ref={ref}
       role="status"
       aria-live="assertive"
-      className="pointer-events-none absolute left-0 top-0 whitespace-nowrap border border-[#ccc] bg-white p-2.5"
+      className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-lg border border-sand bg-cream p-2.5"
       style={{ visibility: point ? 'visible' : 'hidden' }}
     >
       {point && (
         <>
-          <p>{`Dystans: ${point.distance} km`}</p>
+          <p>{`Dystans: ${String(point.distance).replace('.', ',')} km`}</p>
           <p className="py-1" style={{ color: LINE_COLOR }}>{`Wysokość : ${point.elevation} m n.p.m.`}</p>
         </>
       )}
@@ -278,11 +278,11 @@ function ElevationChart({ routeData, compact = false }) {
       className={
         compact
           ? 'flex h-full min-h-0 flex-col px-3 pt-3 pb-2'
-          : 'soft-panel rounded-xl border border-orange-100 bg-[#FFF4D6] p-4'
+          : 'soft-panel rounded-xl border border-orange-100 bg-vanilla p-4'
       }
     >
       <p
-        className={`shrink-0 font-semibold uppercase leading-none tracking-wide text-orange-800 ${
+        className={`shrink-0 font-semibold uppercase leading-none tracking-wide text-[#4d5a2b] ${
           compact ? 'mb-1.5 text-[10px]' : 'text-xs'
         }`}
       >
