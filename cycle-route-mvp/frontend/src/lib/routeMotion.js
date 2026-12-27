@@ -33,20 +33,3 @@ export function placeOnPath(path, progress, { rider, trail, rotate = true, scale
     `translate(${at.x} ${at.y}) rotate(${angle}) scale(${scale}) translate(${-anchor[0]} ${-anchor[1]})`,
   )
 }
-
-/**
- * Animates progress 0→1 over `duration` ms; returns a cancel function.
- * `onFrame(p)` receives the eased progress.
- */
-export function animateProgress({ duration, onFrame, onDone, ease = easeInOutCubic }) {
-  let frame = 0
-  const start = performance.now()
-  const tick = (now) => {
-    const t = Math.min(1, (now - start) / duration)
-    onFrame(ease(t))
-    if (t < 1) frame = requestAnimationFrame(tick)
-    else onDone?.()
-  }
-  frame = requestAnimationFrame(tick)
-  return () => cancelAnimationFrame(frame)
-}

@@ -6,22 +6,6 @@
  * instead of importing the @fontsource stylesheets, which also bring Cyrillic, Greek,
  * Vietnamese and .woff copies. Polish letters need both latin and latin-ext. */
 @font-face {
-  font-family: 'Fraunces Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/fraunces/files/fraunces-latin-ext-opsz-normal.woff2') format('woff2-variations');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Fraunces Variable';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 100 900;
-  src: url('@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2') format('woff2-variations');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
   font-family: 'Anton';
   font-style: normal;
   font-display: swap;
@@ -103,12 +87,8 @@
 }
 
 :root {
-  --color-burnt-orange: #b5cf6b;
-  --color-burnt-orange-dark: #9b4d16;
   --color-vanilla: #fefae0;
-  --color-vanilla-deep: #f1eac4;
   --color-ink: #283618;
-  --color-ink-muted: #4a5734;
 }
 
 html,
@@ -158,44 +138,8 @@ body {
 .cyw-rise {
   animation: cyw-rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.cyw-rise--2 {
-  animation-delay: 0.12s;
-}
 .cyw-rise--3 {
   animation-delay: 0.24s;
-}
-
-@keyframes cyw-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-.cyw-float {
-  animation: cyw-float 8s ease-in-out infinite;
-}
-.cyw-float--late {
-  animation-duration: 9s;
-  animation-delay: 1.2s;
-}
-
-@keyframes cyw-ping {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-.cyw-ping {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: cyw-ping 2.4s ease-out infinite both;
 }
 
 @keyframes cyw-breathe {
@@ -284,19 +228,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cyw-spin,
   .cyw-rise,
-  .cyw-float,
-  .cyw-ping,
   .cyw-breathe {
     animation: none;
   }
   .cyw-topbar {
     animation-duration: 0.01s;
   }
-}
-
-/* Old homepage and the map credits button; goes away together with them. */
-.font-serif {
-  font-family: 'Fraunces Variable', Fraunces, Georgia, 'Times New Roman', serif;
 }
 
 h1,
@@ -419,7 +356,6 @@ h2 {
   /* Strong curves: built-in CSS easings feel weak. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .font-display:not(.normal-case) {
@@ -495,77 +431,17 @@ h2 {
   animation-delay: calc(var(--i, 0) * 55ms);
 }
 
-/* The hero phone rises while the page scrolls. As a scroll anchor it would drag the
-   page back by the same distance, so a tap could land next to the button. */
-#top {
-  overflow-anchor: none;
-}
-
-/* Floating chips and the phone pop in after the letters. */
-@keyframes cyw-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.cyw-pop {
-  opacity: 0;
-}
-.cyw-letters-go .cyw-pop {
-  animation: cyw-pop-in 700ms var(--ease-out) both;
-  animation-delay: var(--d, 600ms);
-}
-
-@keyframes cyw-badge-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.cyw-badge {
-  animation: cyw-badge-spin 22s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .cyw-letter,
-  .cyw-pop {
+  .cyw-letter {
     opacity: 1;
   }
-  .cyw-letters-go .cyw-letter,
-  .cyw-letters-go .cyw-pop {
+  .cyw-letters-go .cyw-letter {
     animation: cyw-fade 300ms ease both;
-  }
-  .cyw-badge {
-    animation: none;
   }
 }
 @keyframes cyw-fade {
   from {
     opacity: 0;
-  }
-}
-
-/* A small cyclist rides along the bottom edge of the hero, once. */
-@keyframes cyw-hero-ride {
-  from {
-    transform: translateX(-80px);
-  }
-  to {
-    transform: translateX(calc(100vw + 80px));
-  }
-}
-.cyw-hero-rider {
-  transform: translateX(-80px);
-}
-.cyw-letters-go .cyw-hero-rider {
-  animation: cyw-hero-ride 9s var(--ease-in-out) 1.8s both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cyw-hero-rider {
-    display: none;
   }
 }
 

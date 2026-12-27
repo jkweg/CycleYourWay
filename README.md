@@ -132,6 +132,6 @@ Testy polityk RLS i funkcji bazy opisuje [`supabase/tests/README.md`](cycle-rout
 
 ## Dane mapy i licencje
 
-Mapa © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, kafelki © [MapTiler](https://www.maptiler.com/copyright/), trasy © [openrouteservice.org](https://openrouteservice.org/) by HeiGIT. Fonty Fraunces, Source Sans 3 i Anton są na licencji SIL Open Font License.
+Mapa © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, kafelki © [MapTiler](https://www.maptiler.com/copyright/), trasy © [openrouteservice.org](https://openrouteservice.org/) by HeiGIT. Fonty Source Sans 3 i Anton są na licencji SIL Open Font License.
 
 Kod nie jest objęty licencją open source — wszelkie prawa zastrzeżone.
