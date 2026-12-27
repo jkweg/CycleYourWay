@@ -117,8 +117,19 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
   const map = useMap()
   const top = fitPadding?.top ?? 36
   const bottom = fitPadding?.bottom ?? 36
+  // Set once the user touches the map: their view is not ours to change.
+  const touchedRef = useRef(false)
 
   useEffect(() => {
+    const container = map.getContainer()
+    const touch = () => { touchedRef.current = true }
+    const events = ['pointerdown', 'wheel', 'keydown']
+    events.forEach((name) => container.addEventListener(name, touch, { passive: true }))
+    return () => events.forEach((name) => container.removeEventListener(name, touch))
+  }, [map])
+
+  useEffect(() => {
+    touchedRef.current = false
     if (!routeGeoJson) return undefined
 
     const bounds = L.geoJSON(routeGeoJson).getBounds()
@@ -136,8 +147,17 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
       }
       map.fitBounds(bounds, { paddingTopLeft: [36, top], paddingBottomRight: [36, bottom] })
     }
-    timer = window.setTimeout(fit, ROUTE_FIT_SETTLE_MS)
+    const schedule = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(fit, ROUTE_FIT_SETTLE_MS)
+    }
+    schedule()
+
+    // The desktop details bar arrives with the route and takes a quarter of the map.
+    const refit = () => { if (!touchedRef.current) schedule() }
+    map.on('resize', refit)
     return () => {
+      map.off('resize', refit)
       window.clearTimeout(timer)
       map.off('zoomend', fit)
     }
@@ -193,15 +213,15 @@ function FocusOnLockedPoint({ lockedPoint, disabled, zoom = 9, insets }) {
   return null
 }
 
-function MapResizeFix({ bump }) {
+// Leaflet itself follows only the window size, not the panels around the map.
+function MapResizeFix() {
   const map = useMap()
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      map.invalidateSize()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [map, bump])
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
 
   return null
 }
@@ -310,7 +330,7 @@ function PlannerMap({
       >
         {/* Bottom sheets cover the default corner; the OSM/ORS credit opens from the (i) button. */}
         {fullscreen && <AttributionControl position="topright" prefix={false} />}
-        <MapResizeFix bump={interactive} />
+        <MapResizeFix />
         <MapInteractionController interactive={interactive} />
         <MapClickHandler onMapClick={onMapClick} enabled={pointSelectionEnabled} />
         <FocusOnLockedPoint
