@@ -1,3 +1,4 @@
+import meadow from '../../assets/landing/meadow.avif'
 import mountains from '../../assets/landing/mountains.webp'
 import mountainsTall from '../../assets/landing/mountains-tall.webp'
 
@@ -10,14 +11,24 @@ export const OPENING_PICTURE = { wide: mountains, tall: mountainsTall }
 
 export const loadLanding = () => import('./Zjazd')
 
-/** Fetches the landing page and its largest picture together, before React asks for them. */
-export function prepareLanding() {
-  // A failed download is reported by the lazy component that waits for the same file.
-  loadLanding().catch(() => undefined)
+function preloadPicture(href, priority) {
   const link = document.createElement('link')
   link.rel = 'preload'
   link.as = 'image'
-  link.fetchPriority = 'high'
-  link.href = window.matchMedia(UPRIGHT).matches ? OPENING_PICTURE.tall : OPENING_PICTURE.wide
+  link.fetchPriority = priority
+  link.href = href
   document.head.append(link)
+}
+
+/** Fetches the landing page and its large pictures together, before React asks for them. */
+export function prepareLanding() {
+  // A failed download is reported by the lazy component that waits for the same file.
+  loadLanding().catch(() => undefined)
+  if (window.matchMedia(UPRIGHT).matches) {
+    preloadPicture(OPENING_PICTURE.tall, 'high')
+    return
+  }
+  preloadPicture(OPENING_PICTURE.wide, 'high')
+  // On a wide screen the meadow is as large as the mountains and the view is not whole without it.
+  preloadPicture(meadow, 'auto')
 }
