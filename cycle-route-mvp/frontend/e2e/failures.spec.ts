@@ -201,6 +201,12 @@ test.describe('zapis trasy', () => {
     return rows
   }
 
+  /** Zamyka okno i czeka, aż zniknie. WebKit potrafi zawiesić kliknięcie wysłane w trakcie zamykania. */
+  async function closeDialog(page: Page) {
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+
   async function openSave(page: Page, isMobile: boolean) {
     await planRoute(page, isMobile)
     if (!isMobile) await button(page, /^Więcej akcji/).click()
@@ -319,7 +325,7 @@ test.describe('zapis trasy', () => {
     await dialog.getByLabel('Tagi').fill('gravel')
     await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
-    await page.keyboard.press('Escape')
+    await closeDialog(page)
     await button(page, 'Na telefon').click()
     await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
     expect([...rows.values()].map(row => [row.name, row.tags])).toEqual([['Moja nazwa', ['gravel']]])
@@ -336,7 +342,7 @@ test.describe('zapis trasy', () => {
     await dialog.getByLabel('Nazwa trasy').fill('Krótka')
     await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     await expect.poll(() => rows.size).toBe(2)
-    await page.keyboard.press('Escape')
+    await closeDialog(page)
     await openLoop(page, isMobile)
     release()
     await expect(page.getByText('Zapisano trasę „Krótka”.')).toBeVisible()
@@ -373,8 +379,7 @@ test.describe('zapis trasy', () => {
     await dialog.getByLabel('Nazwa trasy').fill('Krótka')
     await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     await expect.poll(() => rows.size).toBe(1)
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await closeDialog(page)
     await variant(page, isMobile, 2).click()
     await expect(chosen(page, isMobile)).toBeVisible()
     release()
@@ -395,10 +400,10 @@ test.describe('zapis trasy', () => {
     await openSave(page, isMobile)
     if (isMobile) await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     else {
-      await page.keyboard.press('Escape')
+      await closeDialog(page)
       await button(page, 'Na telefon').click()
       await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
-      await page.keyboard.press('Escape')
+      await closeDialog(page)
     }
     await expect(page.getByRole('dialog')).toBeHidden()
     const { opened, release } = gate()
@@ -413,8 +418,7 @@ test.describe('zapis trasy', () => {
     const overwrite = page.waitForRequest(request => request.method() === 'PATCH')
     await button(page, 'Nadpisz').click()
     await overwrite
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await closeDialog(page)
     await variant(page, isMobile, 2).click()
     release()
     await expect(page.getByText('Zaktualizowano trasę „Nowa”.')).toBeVisible()
@@ -441,10 +445,10 @@ test.describe('zapis trasy', () => {
       await dialog.getByRole('button', { name: 'Dodaj do ulubionych' }).click()
       await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
       await expect(dialog.getByRole('alert')).toBeVisible()
-      await page.keyboard.press('Escape')
+      await closeDialog(page)
       await button(page, 'Na telefon').click()
       await expect(page.getByRole('dialog', { name: 'Zeskanuj i jedź' })).toBeVisible()
-      await page.keyboard.press('Escape')
+      await closeDialog(page)
     }
     // Dwa razy: drugie okno startuje z tego, co zapisało pierwsze.
     for (let round = 0; round < (isMobile ? 2 : 1); round += 1) {
@@ -467,8 +471,7 @@ test.describe('zapis trasy', () => {
     await dialog.getByLabel('Nazwa trasy').fill('Krótka')
     await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
     await expect.poll(() => rows.size).toBe(1)
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
+    await closeDialog(page)
     if (isMobile) await button(page, 'Wstecz').click()
     await (isMobile ? page.getByRole('tab', { name: 'Pętla' }) : button(page, 'Pętla treningowa')).click()
     await button(page, isMobile ? 'Wyznacz pętlę' : 'Wygeneruj pętlę').click()

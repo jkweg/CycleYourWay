@@ -9,9 +9,9 @@ jobs:
       fail-fast: false
       matrix:
         poprawka: [bez, z]
-        projekt: [webkit-komputer, webkit-telefon]
-        czesc: [nadpisanie, reszta]
-        nr: [1, 2]
+        projekt: [webkit-komputer]
+        czesc: [nadpisanie]
+        nr: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: cycle-route-mvp/frontend
@@ -24,12 +24,15 @@ jobs:
           cache-dependency-path: cycle-route-mvp/frontend/package-lock.json
       - run: npm ci
       - if: matrix.poprawka == 'z'
-        run: printf '\n#top {\n  overflow-anchor:none;\n}\n' >> src/index.css
+        run: echo test z czekaniem
+      - if: matrix.poprawka == 'bez'
+        run: git fetch -q --depth=1 origin 30b9b0825669f4ed6c9f58d1e1050c71a375f613 && git checkout FETCH_HEAD -- e2e/failures.spec.ts
+      - run: printf '\n#top {\n  overflow-anchor:none;\n}\n' >> src/index.css
       - run: npx playwright install --with-deps --only-shell webkit
         timeout-minutes: 6
       - if: matrix.czesc == 'nadpisanie'
-        run: npx playwright test failures -g "nadpisanie bez edycji" --repeat-each=16 --project=${{ matrix.projekt }} --reporter=list --trace=retain-on-failure
-        timeout-minutes: 6
+        run: npx playwright test failures -g "nadpisanie bez edycji" --repeat-each=40 --project=${{ matrix.projekt }} --reporter=list --trace=retain-on-failure
+        timeout-minutes: 9
       - if: matrix.czesc == 'reszta'
         run: npx playwright test failures --repeat-each=2 --project=${{ matrix.projekt }} --reporter=list --trace=retain-on-failure
         timeout-minutes: 8
