@@ -4,7 +4,7 @@
 
 /* Fonts are served from our own origin (no request to Google Fonts). Declared here
  * instead of importing the @fontsource stylesheets, which also bring Cyrillic, Greek,
- * Vietnamese and .woff copies. Polish letters need both latin and latin-ext. */
+ * Vietnamese and .woff copies. */
 @font-face {
   font-family: 'Anton';
   font-style: normal;
@@ -84,6 +84,50 @@
   font-weight: 700;
   src: url('@fontsource/source-sans-3/files/source-sans-3-latin-700-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Polish letters alone, about 2 kB per file. The latin-ext files above hold a thousand more
+ * letters (32 kB each) and now load only for other languages, for example Czech names.
+ * Later rules win for the letters they share. See assets/fonts/README.md. */
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./assets/fonts/anton-pl-400.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./assets/fonts/source-sans-3-pl-400.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('./assets/fonts/source-sans-3-pl-500.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url('./assets/fonts/source-sans-3-pl-600.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('./assets/fonts/source-sans-3-pl-700.woff2') format('woff2');
+  unicode-range: U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C;
 }
 
 :root {

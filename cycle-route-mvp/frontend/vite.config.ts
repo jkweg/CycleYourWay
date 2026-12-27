@@ -35,6 +35,10 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(`cycleyourway@${pkg.version}`),
   },
+  build: {
+    // Small fonts stay files. Inside the stylesheet they would delay the first paint.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
+  },
   server: {
     proxy: {
       '/api': {
