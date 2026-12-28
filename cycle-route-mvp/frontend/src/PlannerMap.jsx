@@ -5,6 +5,7 @@ import { AttributionControl, CircleMarker, GeoJSON, MapContainer, Marker, TileLa
 import { createViaMarkerIcon, plannerEndMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
 import { getMapTileLayer } from './lib/mapTiles'
 import './lib/leafletUnload'
+import { getLineCoordinates } from './lib/routeStats'
 import { Notice } from './components/ui/controls'
 
 const TILES_TIMEOUT_MS = 10_000
@@ -12,6 +13,13 @@ const TILES_TIMEOUT_MS = 10_000
 // The transparent fill tells the edge apart from the route line itself (fill="none").
 const ROUTE_EDGE = { color: '#fffdf1', weight: 10, opacity: 0.9, fill: true, fillOpacity: 0 }
 const OTHER_ROUTE = { color: '#7d8a94', weight: 4, opacity: 0.7, fill: false }
+
+// Saved routes can keep a simplified line in `geometry`, which cuts corners, and the full one
+// in properties. The map draws the full one; the route itself stays as it was saved.
+function withFullLine(feature) {
+  if (!feature?.properties?.cyw_full_coordinates) return feature
+  return { ...feature, geometry: { type: 'LineString', coordinates: getLineCoordinates(feature) } }
+}
 
 // Background tiles that report when none of them arrive (error or silence).
 function MapTiles({ layerRef, onFailedChange, onReady }) {
@@ -113,35 +121,138 @@ function MapInteractionController({ interactive }) {
 
 const ROUTE_FIT_SETTLE_MS = 90
 
-function RouteFitBounds({ routeGeoJson, fitPadding }) {
+// The keys Leaflet moves and zooms the map with.
+const MAP_KEYS = /^(Arrow(Up|Down|Left|Right)|[-+=_])$/
+
+function sameLine(a, b) {
+  const from = getLineCoordinates(a)
+  const to = getLineCoordinates(b)
+  return from.length === to.length && from.every(([lng, lat], i) => lng === to[i][0] && lat === to[i][1])
+}
+
+// Shows a new route whole, once. As soon as the user moves the map the view is theirs until the next route.
+function RouteFitBounds({ route, routeCount, displayKey, fitPadding }) {
   const map = useMap()
   const top = fitPadding?.top ?? 36
   const bottom = fitPadding?.bottom ?? 36
+  const insetsRef = useRef({ top, bottom })
+  const shownRef = useRef(null)
+  const pressedRef = useRef(false)
+  const refitRef = useRef(null)
+
+  // A finger already on the map when a route arrives counts too, so follow it all the time.
+  useEffect(() => {
+    const container = map.getContainer()
+    const press = (event) => { pressedRef.current = event.button === 0 }
+    const release = () => { pressedRef.current = false }
+    container.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      container.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+    }
+  }, [map])
 
   useEffect(() => {
-    if (!routeGeoJson) return undefined
+    const bounds = route && L.geoJSON(route).getBounds()
+    if (!bounds?.isValid()) {
+      shownRef.current = null
+      return undefined
+    }
 
-    const bounds = L.geoJSON(routeGeoJson).getBounds()
-    if (!bounds.isValid()) return undefined
+    // The same line comes again when its alternatives arrive or it gets saved. That is not a new route.
+    const last = shownRef.current
+    const again = last && (displayKey === last.displayKey || routeCount > last.routeCount) && sameLine(route, last.route)
+    const shown = { route, routeCount, displayKey, moved: Boolean(again && last.moved) }
+    shownRef.current = shown
 
+    let timer = 0
+    let frame = 0
+    let waiting = false
     // Keep the route clear of floating UI (mobile: top bar and bottom sheet).
+    const showWhole = (options) => {
+      const insets = insetsRef.current
+      map.fitBounds(bounds, {
+        paddingTopLeft: [36, insets.top], paddingBottomRight: [36, insets.bottom], ...options,
+      })
+    }
     // Leaflet drops a fit requested while a zoom animation runs, and the sheet
     // changes height right after a route arrives (planning → result card): wait
     // for both to settle so the last, correct padding wins.
-    let timer = 0
     const fit = () => {
+      if (shown.moved || pressedRef.current) return
       if (map._animatingZoom) {
         map.once('zoomend', fit)
         return
       }
-      map.fitBounds(bounds, { paddingTopLeft: [36, top], paddingBottomRight: [36, bottom] })
+      waiting = false
+      showWhole()
     }
-    timer = window.setTimeout(fit, ROUTE_FIT_SETTLE_MS)
-    return () => {
+    const schedule = () => {
+      if (shown.moved) return
+      waiting = true
       window.clearTimeout(timer)
-      map.off('zoomend', fit)
+      timer = window.setTimeout(fit, ROUTE_FIT_SETTLE_MS)
     }
-  }, [map, routeGeoJson, top, bottom])
+
+    // Leaflet ignores or undoes a move made while our own fit is still animating:
+    // jump to its end first, so the user's move starts from there.
+    const finishFit = () => {
+      if (shown.moved) return
+      map._onZoomTransitionEnd()
+      if (!waiting) showWhole({ animate: false })
+      // The zoom animation itself starts one frame after the fit.
+      window.cancelAnimationFrame(frame)
+      frame = window.requestAnimationFrame(() => map._onZoomTransitionEnd())
+    }
+    const take = () => { shown.moved = true }
+    const move = () => {
+      finishFit()
+      take()
+    }
+    const onKey = (event) => {
+      if (MAP_KEYS.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) move()
+    }
+    const onTouchMove = (event) => { if (event.touches.length > 1) take() }
+    const onClick = (event) => { if (event.target.closest('.leaflet-control-zoom')) move() }
+    const onRelease = () => { if (waiting) schedule() }
+
+    const container = map.getContainer()
+    const inputs = [
+      [container, 'pointerdown', finishFit], [container, 'wheel', move], [container, 'keydown', onKey],
+      [container, 'touchmove', onTouchMove], [container, 'click', onClick],
+      [window, 'pointerup', onRelease], [window, 'pointercancel', onRelease],
+    ]
+    inputs.forEach(([target, name, handler]) => {
+      target.addEventListener(name, handler, { capture: true, passive: true })
+    })
+    // Leaflet fires these only for the user's own gestures, never for moves made by the code.
+    // They follow a press, which has finished the fit already.
+    map.on('drag dblclick boxzoomend', take)
+    // The desktop details bar arrives with the route and takes a quarter of the map.
+    map.on('resize', schedule)
+    refitRef.current = schedule
+    schedule()
+
+    return () => {
+      inputs.forEach(([target, name, handler]) => target.removeEventListener(name, handler, true))
+      map.off('drag dblclick boxzoomend', take)
+      map.off('resize', schedule)
+      map.off('zoomend', fit)
+      window.clearTimeout(timer)
+      window.cancelAnimationFrame(frame)
+      refitRef.current = null
+    }
+  }, [map, route, routeCount, displayKey])
+
+  useEffect(() => {
+    const last = insetsRef.current
+    if (last.top === top && last.bottom === bottom) return
+    insetsRef.current = { top, bottom }
+    refitRef.current?.()
+  }, [top, bottom])
 
   return null
 }
@@ -193,15 +304,15 @@ function FocusOnLockedPoint({ lockedPoint, disabled, zoom = 9, insets }) {
   return null
 }
 
-function MapResizeFix({ bump }) {
+// Leaflet itself follows only the window size, not the panels around the map.
+function MapResizeFix() {
   const map = useMap()
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      map.invalidateSize()
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [map, bump])
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
 
   return null
 }
@@ -274,7 +385,8 @@ function PlannerMap({
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [tilesFailed, setTilesFailed] = useState(false)
   const tileLayerRef = useRef(null)
-  const chosenRoute = routeGeoJson?.features?.[selectedRouteIndex]
+  const drawnRoutes = useMemo(() => routeGeoJson?.features?.map(withFullLine) ?? [], [routeGeoJson])
+  const chosenRoute = drawnRoutes[selectedRouteIndex]
 
   useEffect(() => {
     if (!creditsOpen) return undefined
@@ -310,7 +422,7 @@ function PlannerMap({
       >
         {/* Bottom sheets cover the default corner; the OSM/ORS credit opens from the (i) button. */}
         {fullscreen && <AttributionControl position="topright" prefix={false} />}
-        <MapResizeFix bump={interactive} />
+        <MapResizeFix />
         <MapInteractionController interactive={interactive} />
         <MapClickHandler onMapClick={onMapClick} enabled={pointSelectionEnabled} />
         <FocusOnLockedPoint
@@ -319,7 +431,12 @@ function PlannerMap({
           zoom={fullscreen ? 13 : 9}
           insets={fitPadding}
         />
-        <RouteFitBounds routeGeoJson={selectedRouteGeoJson} fitPadding={fitPadding} />
+        <RouteFitBounds
+          route={chosenRoute ?? drawnRoutes[0]}
+          routeCount={drawnRoutes.length}
+          displayKey={routeDisplayKey}
+          fitPadding={fitPadding}
+        />
         <MapTiles layerRef={tileLayerRef} onFailedChange={setTilesFailed} onReady={onReady} />
         <DraggableMarker
           point={startPoint}
@@ -366,7 +483,7 @@ function PlannerMap({
           </>
         )}
         {/* Under the chosen route: its light edge and the other routes. One shared pane keeps the map light. */}
-        {routeGeoJson?.features?.map((feature, index) => (
+        {drawnRoutes.map((feature, index) => (
           <GeoJSON
             key={`route-${routeDisplayKey}-${index}`}
             data={feature}
