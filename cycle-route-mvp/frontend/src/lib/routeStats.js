@@ -45,6 +45,13 @@ const MAIN_ROAD_WAYTYPES = new Set([1, 2])
 
 const EARTH_RADIUS_METERS = 6371000
 
+/** Enough to keep the shape of a route that has only a few points. */
+const MIN_CHART_POINTS = 100
+
+/** A hill between two chart points is shown when it stands out by this much, and by this part of the chart. */
+const MIN_HIDDEN_HILL_METERS = 10
+const HIDDEN_HILL_SHARE = 0.1
+
 const toRadians = (degrees) => (degrees * Math.PI) / 180
 
 function distanceBetweenPointsMeters(pointA, pointB) {
@@ -99,15 +106,18 @@ export function buildElevationProfile(coordinates, options = {}) {
   if (raw.length === 0) return []
 
   const marked = raw.map((item) => ({ ...item }))
+  // The height before a point skips the ones already rejected, so it is updated on the way.
+  let ahead = heightsAhead(marked)
+  let prev = null
   for (let i = 0; i < marked.length; i += 1) {
+    if (i > 0 && isPositiveHeight(marked[i - 1].elevation)) prev = marked[i - 1].elevation
     const curr = marked[i].elevation
     if (curr == null || !Number.isFinite(curr)) {
       marked[i].elevation = null
       continue
     }
 
-    const prev = findNeighborElevation(marked, i, -1)
-    const next = findNeighborElevation(marked, i, 1)
+    const next = ahead[i]
 
     if (curr <= 1 && ((prev != null && prev > 25) || (next != null && next > 25))) {
       marked[i].elevation = null
@@ -161,10 +171,12 @@ export function buildElevationProfile(coordinates, options = {}) {
   }
 
   // Bridge short valleys using farther good neighbors (not adjacent bad points).
+  ahead = heightsAhead(marked)
+  prev = null
   for (let i = 0; i < marked.length; i += 1) {
+    if (i > 0 && isPositiveHeight(marked[i - 1].elevation)) prev = marked[i - 1].elevation
     if (marked[i].elevation == null) continue
-    const prev = findNeighborElevation(marked, i, -1)
-    const next = findNeighborElevation(marked, i, 1)
+    const next = ahead[i]
     if (prev == null || next == null) continue
     const expected = (prev + next) / 2
     const neighborGap = Math.abs(prev - next)
@@ -210,7 +222,8 @@ export function buildElevationProfile(coordinates, options = {}) {
     })
   }
 
-  return downsampleElevationProfile(series, maxPoints).map((item) => ({
+  const sampled = forDisplay ? sampleByDistance(series, maxPoints) : downsampleElevationProfile(series, maxPoints)
+  return sampled.map((item) => ({
     distance: Number(item.distanceKm.toFixed(2)),
     elevation: Number(item.elevation.toFixed(1)),
   }))
@@ -238,6 +251,66 @@ function interpolateElevationGaps(points) {
   }
 }
 
+/**
+ * Points at equal distances along the route. The chart places points by their order, and a route
+ * has many more of them in bends than on a straight road, so without this bends would look longer.
+ * A hill or a dip hidden between two of them replaces the nearest one, so that it does not disappear.
+ */
+function sampleByDistance(points, maxPoints) {
+  const length = points[points.length - 1].distanceKm
+  if (points.length < 2 || !(length > 0)) return points
+  const count = Math.min(maxPoints, Math.max(points.length, MIN_CHART_POINTS))
+  const lastSample = count - 1
+  let next = 1
+  const heights = Array.from({ length: count }, (_, i) => {
+    const distanceKm = (i / lastSample) * length
+    while (next < points.length - 1 && points[next].distanceKm < distanceKm) next += 1
+    const from = points[next - 1]
+    const to = points[next]
+    const part = Math.min(1, (distanceKm - from.distanceKm) / (to.distanceKm - from.distanceKm || 1))
+    return from.elevation + (to.elevation - from.elevation) * part
+  })
+  // The last two points can lie in the same place, and then the loop above stops at the first of them.
+  heights[lastSample] = points[points.length - 1].elevation
+  const samples = heights.map((elevation, i) => ({ distanceKm: (i / lastSample) * length, elevation }))
+
+  if (count < 3) return samples
+
+  let highest = 0
+  let lowest = 0
+  points.forEach(({ elevation }, k) => {
+    if (elevation > points[highest].elevation) highest = k
+    if (elevation < points[lowest].elevation) lowest = k
+  })
+  const range = points[highest].elevation - points[lowest].elevation
+  const hidden = new Array(count).fill(Math.max(MIN_HIDDEN_HILL_METERS, range * HIDDEN_HILL_SHARE))
+
+  // The start and the finish stay exact, so what is next to them goes to their neighbors.
+  const sampleOf = ({ distanceKm }) =>
+    Math.max(1, Math.min(lastSample - 1, Math.round((distanceKm / length) * lastSample)))
+  for (const point of points.slice(1, -1)) {
+    const i = sampleOf(point)
+    const above = point.elevation - Math.max(heights[i - 1], heights[i], heights[i + 1])
+    const below = Math.min(heights[i - 1], heights[i], heights[i + 1]) - point.elevation
+    if (Math.max(above, below) > hidden[i]) {
+      hidden[i] = Math.max(above, below)
+      samples[i].elevation = point.elevation
+    }
+  }
+
+  // The highest and the lowest point of the route always stay, side by side when they are close.
+  const extremes = [highest, lowest].filter((k) => k > 0 && k < points.length - 1).sort((x, y) => x - y)
+  const places = extremes.map((k) => sampleOf(points[k]))
+  if (places.length === 2 && places[0] === places[1]) {
+    if (places[1] < lastSample - 1) places[1] += 1
+    else places[0] -= 1
+  }
+  extremes.forEach((k, n) => {
+    samples[places[n]].elevation = points[k].elevation
+  })
+  return samples
+}
+
 function downsampleElevationProfile(points, maxPoints) {
   if (points.length <= maxPoints) return points
   const result = []
@@ -249,16 +322,16 @@ function downsampleElevationProfile(points, maxPoints) {
   return result
 }
 
-function findNeighborElevation(points, index, direction) {
-  for (
-    let i = index + direction;
-    i >= 0 && i < points.length;
-    i += direction
-  ) {
-    const value = points[i].elevation
-    if (value != null && Number.isFinite(value) && value > 0.5) return value
+const isPositiveHeight = (value) => value != null && Number.isFinite(value) && value > 0.5
+
+/** For each point the nearest positive height after it. */
+function heightsAhead(points) {
+  const ahead = new Array(points.length).fill(null)
+  for (let i = points.length - 2; i >= 0; i -= 1) {
+    const value = points[i + 1].elevation
+    ahead[i] = isPositiveHeight(value) ? value : ahead[i + 1]
   }
-  return null
+  return ahead
 }
 
 export function summarizeRouteSurfaces(feature) {

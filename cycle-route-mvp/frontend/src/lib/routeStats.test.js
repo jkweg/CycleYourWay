@@ -102,6 +102,63 @@ describe('routeStats', () => {
     expect(Math.min(...elevations)).toBeGreaterThan(280)
   })
 
+  it('places the chart points at equal distances, also where the route has many points', () => {
+    // 1 km with a point every 10 m climbs 50 m, then 1 km with a single point is flat.
+    const lngPerKm = 1 / 111.195
+    const climb = Array.from({ length: 101 }, (_, i) => [(i / 100) * lngPerKm, 0, 800 + i / 2])
+    const profile = buildElevationProfile([...climb, [2 * lngPerKm, 0, 850]])
+    const middle = profile[Math.round((profile.length - 1) / 2)]
+    expect(middle.distance).toBeCloseTo(1, 1)
+    expect(profile.at(-1)).toEqual({ distance: 2, elevation: 850 })
+    expect(profile[Math.round((profile.length - 1) / 4)].elevation).toBeCloseTo(825, 0)
+  })
+
+  it('keeps hills and dips that fall between two chart points of a long route', () => {
+    // 230 km with a point every 27 m: the chart shows one of about 24 of them.
+    const count = 8517
+    const step = 230 / 111.195 / (count - 1)
+    const route = Array.from({ length: count }, (_, i) => [19.95, 49 + i * step, 800])
+    const place = (index, height) =>
+      [-3, -2, -1, 0, 1, 2, 3].forEach((d) => {
+        route[index + d][2] = 800 + height * (1 - Math.abs(d) / 4)
+      })
+    const spacing = (count - 1) / 359
+    const between = (n) => Math.round((n + 0.5) * spacing)
+    place(between(100), 60)
+    place(between(150), 35)
+    place(between(200), -32)
+    const smooth = buildElevationProfile(route, { maxPoints: Infinity }).map((p) => p.elevation)
+    const profile = buildElevationProfile(route)
+    const elevations = profile.map((p) => p.elevation)
+
+    expect(profile).toHaveLength(360)
+    expect(Math.max(...elevations)).toBeCloseTo(Math.max(...smooth), 0)
+    expect(Math.min(...elevations)).toBeCloseTo(Math.min(...smooth), 0)
+    // The smaller hill is not the highest point of the route and still stays.
+    expect(Math.max(...elevations.slice(145, 156))).toBeGreaterThan(820)
+    expect([elevations[0], elevations.at(-1)]).toEqual([800, 800])
+  })
+
+  it('puts the chart points on the slope, also when the route has many points between them', () => {
+    const count = 8517
+    const step = 230 / 111.195 / (count - 1)
+    const route = Array.from({ length: count }, (_, i) => [19.95, 49 + i * step, 200 + i / 10])
+    const profile = buildElevationProfile(route)
+    profile.forEach((point, i) => expect(point.elevation).toBeCloseTo(200 + (851.6 * i) / 359, 0))
+  })
+
+  it('ends at the height of the finish, also when the last two points lie in the same place', () => {
+    const route = [[19.95, 49.3, 800], [19.95, 49.305, 840], [19.95, 49.31, 870], [19.95, 49.31, 930]]
+    expect(buildElevationProfile(route).at(-1).elevation).toBe(930)
+  })
+
+  it('finds the previous height among the points that were not rejected', () => {
+    const route = [300, 0, 0, 140, 305, null, 306].map((height, i) => [i / 1000, 0, height])
+    const elevations = buildElevationProfile(route, { forDisplay: false }).map((p) => p.elevation)
+    expect(Math.min(...elevations)).toBe(300)
+    expect(Math.max(...elevations)).toBe(306)
+  })
+
   it('summarizes climb steepness from extras', () => {
     const feature = {
       properties: {

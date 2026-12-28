@@ -53,3 +53,63 @@ test("withDisplaySimplifiedGeometry keeps full coords for navigation", () => {
   assert.equal(next.properties.cyw_full_coordinates.length, 40);
   assert.ok(next.geometry.coordinates.length < 40);
 });
+
+const METERS_PER_DEGREE = 111195;
+const COS_LAT = Math.cos((49.29 * Math.PI) / 180);
+const lineFeature = (coordinates) => ({
+  type: "Feature",
+  geometry: { type: "LineString", coordinates },
+  properties: {},
+});
+
+/** How far the route leaves the part of the drawn line that replaced it. */
+const furthestFromDrawn = (coordinates, drawn) => {
+  const toMeters = ([lng, lat]) => [lng * METERS_PER_DEGREE * COS_LAT, lat * METERS_PER_DEGREE];
+  let next = 1;
+  return Math.max(
+    ...coordinates.map((point) => {
+      const [x, y] = toMeters(point);
+      const [x1, y1] = toMeters(drawn[next - 1]);
+      const [x2, y2] = toMeters(drawn[next]);
+      const t = ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2);
+      const along = Math.max(0, Math.min(1, t));
+      if (point === drawn[next] && next < drawn.length - 1) next += 1;
+      return Math.hypot(x - x1 - along * (x2 - x1), y - y1 - along * (y2 - y1));
+    }),
+  );
+};
+
+test("the drawn line stays on the street and still has far fewer points", () => {
+  // A street that bends 12 m to each side every 80 m, with a point every 4 m. It is long enough
+  // to be simplified in several pieces, so this also checks the places where they meet.
+  const coordinates = Array.from({ length: 2300 }, (_, i) => [
+    19.95 + (i * 4) / (METERS_PER_DEGREE * COS_LAT),
+    49.29 + (12 * Math.sin((i * 4 * Math.PI) / 80)) / METERS_PER_DEGREE,
+    830,
+  ]);
+  const drawn = withDisplaySimplifiedGeometry(lineFeature(coordinates)).geometry.coordinates;
+
+  const furthest = furthestFromDrawn(coordinates, drawn);
+  assert.ok(furthest <= 2.1, `the line leaves the street by ${furthest.toFixed(1)} m`);
+  assert.ok(drawn.length < coordinates.length / 2);
+  assert.equal(drawn[0], coordinates[0]);
+  assert.equal(drawn.at(-1), coordinates.at(-1));
+});
+
+test("a straight road split into pieces keeps only the places where they meet", () => {
+  const coordinates = Array.from({ length: 8500 }, (_, i) => [19.95 + i * 0.0003, 49.29]);
+  const drawn = withDisplaySimplifiedGeometry(lineFeature(coordinates)).geometry.coordinates;
+  assert.ok(drawn.length <= 20, `${drawn.length} points`);
+});
+
+test("a route with 20 thousand points that all have to stay does not block the server", () => {
+  const coordinates = Array.from({ length: 20000 }, (_, i) => [
+    19.95 + (i % 2 === 0 ? -0.000055 : 0.000055),
+    49.3 + (i / 19999) * 2.075,
+  ]);
+  const started = performance.now();
+  const drawn = withDisplaySimplifiedGeometry(lineFeature(coordinates)).geometry.coordinates;
+  // About 30 ms on a laptop; the limit leaves room for a slow machine.
+  assert.ok(performance.now() - started < 1000);
+  assert.equal(drawn.length, coordinates.length);
+});
