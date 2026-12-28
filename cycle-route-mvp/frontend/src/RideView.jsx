@@ -9,6 +9,7 @@ import {
   IconArrowSharpTurnRight,
   IconArrowUp,
   IconCircleDot,
+  IconCompass,
   IconCornerUpLeft,
   IconCornerUpRight,
   IconCurrentLocation,
@@ -48,7 +49,8 @@ import { getRouteDestination, buildRejoinWaypoints, rerouteFromPosition } from '
 import { keepAwake, lockPortrait } from './lib/keepAwake'
 import { getMapTileLayer } from './lib/mapTiles'
 import './lib/leafletUnload'
-import { speakText, cancelSpeech } from './lib/tts'
+import { speakText, cancelSpeech, confirmSpeech } from './lib/tts'
+import { headingFromOrientation, requestCompassPermission } from './lib/compass'
 import { trackEvent } from './lib/monitoring'
 import { startRideTracking } from './lib/backgroundLocation'
 import { isNativePlatform } from './lib/platform'
@@ -346,6 +348,7 @@ function RideView({
   const [navState, setNavState] = useState(null)
   const [follow, setFollow] = useState(true)
   const [voiceOn, setVoiceOn] = useState(false)
+  const [compassAccess, setCompassAccess] = useState('granted')
   const [isPaused, setIsPaused] = useState(() => Boolean(resumeDraft))
   const [rideSummary, setRideSummary] = useState(() =>
     resumeDraft?.status === 'completed' ? resumeDraft.summary : null,
@@ -524,16 +527,22 @@ function RideView({
     }
   }, [navState, userPos, isRecalculating, isPaused, handleRecalculateRoute])
 
+  const askForCompass = useCallback(() => {
+    void requestCompassPermission().then(setCompassAccess)
+  }, [])
+
+  // A ride opened from a link, or after a refresh, starts without the tap that Safari needs.
+  useEffect(askForCompass, [askForCompass])
+
   // Compass: while standing (no recent movement bearing) the arrow shows where
   // the phone points, so the rider can see which way to set off.
   useEffect(() => {
     if (rideSummary) return undefined
     let last = null
     const onOrientation = (event) => {
-      if (event.alpha == null || (event.type === 'deviceorientation' && !event.absolute)) return
+      const next = headingFromOrientation(event, window.screen?.orientation?.angle || 0)
+      if (next == null) return
       if (Date.now() - movementHeadingAtRef.current < MOVEMENT_HEADING_HOLD_MS) return
-      const screenAngle = window.screen?.orientation?.angle || 0
-      const next = (360 - event.alpha + screenAngle) % 360
       if (last != null && Math.abs(((next - last + 540) % 360) - 180) < 4) return
       last = next
       setHeading(next)
@@ -541,7 +550,7 @@ function RideView({
     const eventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'
     window.addEventListener(eventName, onOrientation)
     return () => window.removeEventListener(eventName, onOrientation)
-  }, [rideSummary])
+  }, [rideSummary, compassAccess])
 
   useEffect(() => {
     if (rideSummary) return undefined
@@ -799,6 +808,12 @@ function RideView({
     return true
   }
 
+  const toggleVoice = () => {
+    if (voiceOn) cancelSpeech()
+    else confirmSpeech('Komunikaty głosowe włączone.')
+    setVoiceOn(!voiceOn)
+  }
+
   const togglePause = async () => {
     if (!isPaused) {
       pausedAtRef.current = Date.now()
@@ -806,6 +821,7 @@ function RideView({
       setIsPaused(true)
       return
     }
+    askForCompass()
     if (!(await catchUpWithStoredDraft())) return
     if (pausedAtRef.current) {
       pausedMsRef.current += Date.now() - pausedAtRef.current
@@ -1090,10 +1106,15 @@ function RideView({
               {gpsSearching ? 'Słaby GPS' : `GPS${accuracy ? ` ±${Math.round(accuracy)} m` : ''}`}
             </span>
           )}
+          {compassAccess === 'needs-tap' && !isPaused && (
+            <RideButton label="Włącz kompas" onClick={askForCompass}>
+              <IconCompass size={20} stroke={2.2} />
+            </RideButton>
+          )}
           <RideButton
             label={voiceOn ? 'Wyłącz komunikaty głosowe' : 'Włącz komunikaty głosowe'}
             pressed={voiceOn}
-            onClick={() => setVoiceOn((value) => !value)}
+            onClick={toggleVoice}
           >
             {voiceOn ? <IconVolume size={20} stroke={2.2} /> : <IconVolumeOff size={20} stroke={2.2} />}
           </RideButton>
