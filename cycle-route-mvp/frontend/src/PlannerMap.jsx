@@ -117,7 +117,7 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
   const map = useMap()
   const top = fitPadding?.top ?? 36
   const bottom = fitPadding?.bottom ?? 36
-  // Set once the user touches the map: their view is not ours to change.
+  // Set when the user touches the framed route: their view is not ours to change.
   const touchedRef = useRef(false)
 
   useEffect(() => {
@@ -129,7 +129,6 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
   }, [map])
 
   useEffect(() => {
-    touchedRef.current = false
     if (!routeGeoJson) return undefined
 
     const bounds = L.geoJSON(routeGeoJson).getBounds()
@@ -140,11 +139,15 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
     // changes height right after a route arrives (planning → result card): wait
     // for both to settle so the last, correct padding wins.
     let timer = 0
+    let framed = false
     const fit = () => {
+      if (framed && touchedRef.current) return
       if (map._animatingZoom) {
         map.once('zoomend', fit)
         return
       }
+      framed = true
+      touchedRef.current = false
       map.fitBounds(bounds, { paddingTopLeft: [36, top], paddingBottomRight: [36, bottom] })
     }
     const schedule = () => {
@@ -154,10 +157,9 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
     schedule()
 
     // The desktop details bar arrives with the route and takes a quarter of the map.
-    const refit = () => { if (!touchedRef.current) schedule() }
-    map.on('resize', refit)
+    map.on('resize', schedule)
     return () => {
-      map.off('resize', refit)
+      map.off('resize', schedule)
       window.clearTimeout(timer)
       map.off('zoomend', fit)
     }

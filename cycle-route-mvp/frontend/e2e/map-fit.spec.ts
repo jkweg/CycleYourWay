@@ -35,7 +35,9 @@ async function openSharedRoute(page: Page) {
   await page.goto('/?share=11111111-1111-4111-8111-111111111111')
   await page.getByRole('button', { name: 'Pomiń' }).click()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
-  await expect(line(page)).toBeVisible()
+  // Przed dopasowaniem trasa jest kropką na mapie Polski.
+  await expect.poll(async () => (await line(page).boundingBox())?.height ?? 0).toBeGreaterThan(200)
+  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
 }
 
 test('udostępniona trasa mieści się na mapie, także po zmianie rozmiaru okna', async ({ page, isMobile }) => {
@@ -48,7 +50,6 @@ test('udostępniona trasa mieści się na mapie, także po zmianie rozmiaru okna
 test('mapa przesunięta ręcznie nie wraca do trasy po zmianie rozmiaru okna', async ({ page, isMobile }) => {
   await openSharedRoute(page)
   await expect.poll(() => hiddenPixels(page, isMobile)).toBe(0)
-  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
   const area = (await map(page).boundingBox())!
   const x = area.x + area.width / 2 - 100
   await page.mouse.move(x, area.y + 200)
