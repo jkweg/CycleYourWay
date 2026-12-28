@@ -8,7 +8,7 @@ import {
   pointAt,
   tooltipPosition,
 } from './lib/elevationChart'
-import { buildElevationProfile } from './lib/routeStats'
+import { buildElevationProfile, getLineCoordinates } from './lib/routeStats'
 
 const TICK_SIZE = 6
 const LABEL_OFFSET = 8
@@ -267,7 +267,7 @@ function InteractiveChart({ profile, compact }) {
 
 function ElevationChart({ routeData, compact = false }) {
   const profile = useMemo(
-    () => buildElevationProfile(routeData?.features?.[0]?.geometry?.coordinates),
+    () => buildElevationProfile(getLineCoordinates(routeData?.features?.[0])),
     [routeData],
   )
 

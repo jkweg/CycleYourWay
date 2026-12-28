@@ -102,6 +102,17 @@ describe('routeStats', () => {
     expect(Math.min(...elevations)).toBeGreaterThan(280)
   })
 
+  it('places the chart points at equal distances, also where the route has many points', () => {
+    // 1 km with a point every 10 m climbs 50 m, then 1 km with a single point is flat.
+    const lngPerKm = 1 / 111.195
+    const climb = Array.from({ length: 101 }, (_, i) => [(i / 100) * lngPerKm, 0, 800 + i / 2])
+    const profile = buildElevationProfile([...climb, [2 * lngPerKm, 0, 850]])
+    const middle = profile[Math.round((profile.length - 1) / 2)]
+    expect(middle.distance).toBeCloseTo(1, 1)
+    expect(profile.at(-1)).toEqual({ distance: 2, elevation: 850 })
+    expect(profile[Math.round((profile.length - 1) / 4)].elevation).toBeCloseTo(825, 0)
+  })
+
   it('summarizes climb steepness from extras', () => {
     const feature = {
       properties: {

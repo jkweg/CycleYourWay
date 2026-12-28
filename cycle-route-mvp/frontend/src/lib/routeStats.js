@@ -45,6 +45,9 @@ const MAIN_ROAD_WAYTYPES = new Set([1, 2])
 
 const EARTH_RADIUS_METERS = 6371000
 
+/** Enough to keep the shape of a route that has only a few points. */
+const MIN_CHART_POINTS = 100
+
 const toRadians = (degrees) => (degrees * Math.PI) / 180
 
 function distanceBetweenPointsMeters(pointA, pointB) {
@@ -210,7 +213,8 @@ export function buildElevationProfile(coordinates, options = {}) {
     })
   }
 
-  return downsampleElevationProfile(series, maxPoints).map((item) => ({
+  const sampled = forDisplay ? sampleByDistance(series, maxPoints) : downsampleElevationProfile(series, maxPoints)
+  return sampled.map((item) => ({
     distance: Number(item.distanceKm.toFixed(2)),
     elevation: Number(item.elevation.toFixed(1)),
   }))
@@ -236,6 +240,25 @@ function interpolateElevationGaps(points) {
 
     lastValidIndex = i
   }
+}
+
+/**
+ * Points at equal distances along the route. The chart places points by their order, and a route
+ * has many more of them in bends than on a straight road, so without this bends would look longer.
+ */
+function sampleByDistance(points, maxPoints) {
+  const length = points[points.length - 1].distanceKm
+  if (points.length < 2 || !(length > 0)) return points
+  const count = Math.min(maxPoints, Math.max(points.length, MIN_CHART_POINTS))
+  let next = 1
+  return Array.from({ length: count }, (_, i) => {
+    const distanceKm = (i / (count - 1)) * length
+    while (next < points.length - 1 && points[next].distanceKm < distanceKm) next += 1
+    const from = points[next - 1]
+    const to = points[next]
+    const part = Math.min(1, (distanceKm - from.distanceKm) / (to.distanceKm - from.distanceKm || 1))
+    return { distanceKm, elevation: from.elevation + (to.elevation - from.elevation) * part }
+  })
 }
 
 function downsampleElevationProfile(points, maxPoints) {

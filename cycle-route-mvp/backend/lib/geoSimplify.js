@@ -60,9 +60,15 @@ const douglasPeucker = (points, toleranceMeters) => {
 };
 
 /**
+ * How far the drawn line may leave the road. Two meters stay inside a street even at the
+ * closest zoom; a 230 km loop then has 2.7 thousand points instead of 8.5 thousand.
+ */
+const DISPLAY_TOLERANCE_METERS = 2;
+
+/**
  * Attach full coordinates for nav/GPX and replace geometry with a simplified line for maps.
  */
-const withDisplaySimplifiedGeometry = (feature, { toleranceMeters = 14 } = {}) => {
+const withDisplaySimplifiedGeometry = (feature, { toleranceMeters = DISPLAY_TOLERANCE_METERS } = {}) => {
   if (!feature?.geometry || feature.geometry.type !== "LineString") {
     return feature;
   }
