@@ -44,6 +44,8 @@ export type RouteFeatureProperties = {
     steepness?: { summary?: Array<{ value?: number; amount?: number }> }
     waytypes?: { summary?: Array<{ value?: number; amount?: number }> }
   }
+  /** Cycle paths as a percent of the route; null when the map data is missing. */
+  cyw_bike_share?: number | null
   /** Full-resolution coordinates kept after display simplify. */
   cyw_full_coordinates?: LngLatTuple[]
   [key: string]: unknown

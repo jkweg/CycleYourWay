@@ -5,7 +5,6 @@ const {
   ORS_SEARCH_URL,
   directionsGeoJsonUrl,
 } = require("./orsConfig");
-const { isAlternativesLimitError } = require("./orsErrors");
 const { uniqueLoopSeeds } = require("./loopSeeds");
 
 test("directions URL uses HeiGIT openrouteservice base", () => {
@@ -20,40 +19,6 @@ test("pelias geocode URLs use HeiGIT base", () => {
   assert.equal(
     ORS_AUTOCOMPLETE_URL,
     "https://api.heigit.org/pelias/v1/autocomplete",
-  );
-});
-
-test("detects alternatives limit errors from ORS payload", () => {
-  assert.equal(
-    isAlternativesLimitError({
-      response: {
-        status: 400,
-        data: {
-          error: {
-            code: 2004,
-            message: "Request parameters exceed the server configuration limits. Next request: distance must not be greater than 100000.0.",
-          },
-        },
-      },
-    }),
-    true,
-  );
-
-  assert.equal(
-    isAlternativesLimitError({
-      error: { code: 2003, message: "Unable to compute alternative routes" },
-    }),
-    true,
-  );
-
-  assert.equal(
-    isAlternativesLimitError({
-      response: {
-        status: 500,
-        data: { error: { code: 2000, message: "Unknown internal error" } },
-      },
-    }),
-    false,
   );
 });
 

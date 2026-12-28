@@ -388,10 +388,10 @@ test.describe('zapis trasy', () => {
     })),
   }
   const variant = (page: Page, isMobile: boolean, number: number) =>
-    isMobile ? page.getByRole('radio').nth(number - 1) : button(page, new RegExp(`^Trasa ${number}`))
+    isMobile ? page.getByRole('radio').nth(number - 1) : button(page, number === 1 ? /^Najkrótsza/ : /^Trasa 2/)
 
   const chosen = (page: Page, isMobile: boolean) => isMobile
-    ? page.getByRole('radio', { name: /^1[.,]8/, checked: true })
+    ? page.getByRole('radio', { name: /^Trasa 2 1[.,]8/, checked: true })
     : page.getByRole('button', { name: /^Trasa 2/, pressed: true })
 
   test('spóźniony zapis nie cofa wybranego wariantu', async ({ page, isMobile }) => {

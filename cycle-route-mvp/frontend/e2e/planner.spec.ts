@@ -18,7 +18,7 @@ async function planRoute(page: Page, mobile: boolean) {
   expect((await request).postDataJSON()).toMatchObject({ start, end })
   await expect(distance(page, '1,1')).toBeVisible()
   // Najpierw obejrzyj trasę po dopasowaniu mapy, zanim przejdziesz do nawigacji.
-  const line = page.locator('.leaflet-overlay-pane path[fill="none"]')
+  const line = page.locator('.leaflet-overlay-pane path[fill="none"][stroke="#ee5a36"]')
   await expect(line).toHaveCSS('opacity', '1')
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
   await expect(line).toBeInViewport()
@@ -40,6 +40,37 @@ test('strona główna → planer → pętla → szczegóły', async ({ page, isM
   await expect(distance(page, '20,2')).toBeVisible()
   await expect(page.getByText('142 m', { exact: true })).toBeVisible()
   await expect(page.getByText('Profil wysokościowy', { exact: true })).toBeVisible()
+})
+
+test('warianty mają nazwy z pomiaru, a brak danych to nie 0%', async ({ page, isMobile }) => {
+  const feature = (lng: number, distance: number, duration: number, bike: number | null, main: number) => ({
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: [[start.lng, start.lat, 820], [lng, halfway.lat, 830], [end.lng, end.lat, 860]] },
+    properties: {
+      summary: { distance, duration },
+      extras: { waytype: { summary: [{ value: 2, amount: main }] } },
+      cyw_bike_share: bike,
+    },
+  })
+  const first = feature(halfway.lng, 1121, 300, 64.6, 10)
+  let road = feature(19.97, 1400, 240, 0, 89)
+  await page.route('https://api.invalid/api/route', route => {
+    const features = route.request().postDataJSON().includeAlternatives ? [first, road] : [first]
+    return route.fulfill({ json: { type: 'FeatureCollection', features } })
+  })
+  await planRoute(page, isMobile)
+  const variant = (name: string) => page.getByRole(isMobile ? 'radio' : 'button', { name })
+  await expect(variant('Najwięcej dróg rowerowych')).toContainText('65%')
+  await expect(variant('Najszybsza')).toContainText('0%')
+  await variant('Najszybsza').click()
+  await expect(distance(page, '1,4')).toBeVisible()
+
+  road = feature(19.97, 1400, 240, null, 89)
+  await page.reload()
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
+  await planRoute(page, isMobile)
+  await expect(variant('Trasa 2')).toContainText('—')
+  await expect(variant('Najszybsza')).toHaveCount(0)
 })
 
 test('trasa A → B z podpowiedzi adresów', async ({ page, isMobile }) => {

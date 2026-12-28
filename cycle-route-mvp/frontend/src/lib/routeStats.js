@@ -462,9 +462,40 @@ export function getElevationGainMeters(feature) {
   return gain > 0 ? Math.round(gain) : null
 }
 
+/** Missing data is a dash, not 0%. */
+export function formatShare(percent) {
+  return percent == null ? '—' : `${Math.round(percent)}%`
+}
+
+/** The one variant that is lower than all others by at least `lead(second)`, or undefined. */
+function clearlyLowest(alternatives, valueOf, lead) {
+  const [best, second] = [...alternatives].sort((a, b) => valueOf(a) - valueOf(b))
+  return second && valueOf(second) - valueOf(best) >= lead(valueOf(second)) ? best : undefined
+}
+
+/**
+ * Names come only from measured traits, never from the profile that made the route. Without a clear
+ * lead, or without road data for every variant, nobody gets the name.
+ */
+function nameAlternatives(alternatives) {
+  const measured = alternatives.every(({ bikeShare, mainRoadShare }) => bikeShare != null && mainRoadShare != null)
+  const winners = [
+    // The main road share also contains local roads. In the measured routes a 10-point lead always
+    // meant fewer real main roads too, a smaller one did not.
+    ['Najwięcej dróg rowerowych', measured && clearlyLowest(alternatives, (a) => -a.bikeShare, () => 5)],
+    ['Najspokojniejsza', measured && clearlyLowest(alternatives, (a) => a.mainRoadShare, () => 10)],
+    ['Najszybsza', measured && clearlyLowest(alternatives, (a) => a.durationSeconds, (second) => second * 0.05)],
+    ['Najkrótsza', clearlyLowest(alternatives, (a) => a.distanceKm, () => 0.1 - 1e-9)],
+  ]
+  return alternatives.map((alternative) => ({
+    ...alternative,
+    names: winners.filter(([, winner]) => winner === alternative).map(([name]) => name),
+  }))
+}
+
 export function buildRouteAlternatives(routeGeoJson) {
   const features = Array.isArray(routeGeoJson?.features) ? routeGeoJson.features : []
-  return features
+  const alternatives = features
     .map((feature, index) => {
       const summary = getRouteSummary(feature)
       if (!summary) return null
@@ -476,6 +507,7 @@ export function buildRouteAlternatives(routeGeoJson) {
         distanceKm: Number((summary.distanceMeters / 1000).toFixed(1)),
         durationLabel: formatDurationShort(summary.durationSeconds),
         durationSeconds: summary.durationSeconds,
+        bikeShare: feature.properties.cyw_bike_share ?? null,
         mainRoadShare:
           mainRoadShare == null ? null : Number(mainRoadShare.toFixed(1)),
         elevationGain:
@@ -483,6 +515,7 @@ export function buildRouteAlternatives(routeGeoJson) {
       }
     })
     .filter(Boolean)
+  return nameAlternatives(alternatives)
 }
 
 export function getLineCoordinates(feature) {

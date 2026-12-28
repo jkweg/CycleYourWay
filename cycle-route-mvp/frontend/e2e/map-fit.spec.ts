@@ -321,7 +321,7 @@ test('dołączone warianty nie cofają ruchu mapy, a wybrany wariant i nowa tras
   expect(await frame(page), `${before} → ${await measures(page, chosen)}`).toEqual(moved)
 
   const variant = isMobile
-    ? page.getByRole('radio', { name: /^3,3 km/ })
+    ? page.getByRole('radio', { name: /^Trasa 2 3,3 km/ })
     : page.getByRole('button', { name: /^Trasa 2/ })
   const expectWhole = async (minWidth: number) => {
     await page.waitForTimeout(700)
