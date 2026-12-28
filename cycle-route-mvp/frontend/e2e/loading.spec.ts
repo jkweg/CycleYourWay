@@ -28,7 +28,8 @@ test('ekran ładowania: spóźnione obrazy niczego nie przesuwają', async ({ pa
   })
   await page.goto('/', { waitUntil: 'commit' })
   await expect(welcome(page)).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
+  // Not `document.fonts.ready`: Safari settles it after the page has loaded, and the pictures hold that up.
+  await page.evaluate(() => Promise.all([...document.fonts].map(font => font.load())).then(() => undefined))
 
   const places = () =>
     page.locator('.ls-title, .ls-lead, .ls-scene, .ls-bar button').evaluateAll(parts =>
