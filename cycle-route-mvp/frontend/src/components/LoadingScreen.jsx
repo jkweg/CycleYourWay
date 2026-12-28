@@ -54,7 +54,9 @@ const SCENES = {
     parked: 0.6,
   },
 }
-const UPRIGHT = '(max-aspect-ratio: 3/4)'
+// On a low, wide screen a smaller cyclist rides below the words.
+SCENES.low = { ...SCENES.wide, rider: 184 }
+const SHAPES = { upright: '(max-aspect-ratio: 3/4)', low: '(min-aspect-ratio: 2/1)' }
 
 // Where the wheels of cyclist-small.avif (480 × 440) touch the ground, as parts of its width and height.
 const REAR_WHEEL = 0.203
@@ -91,15 +93,18 @@ function Picture({ className, ...rest }) {
   )
 }
 
-function useUpright() {
-  const [upright, setUpright] = useState(() => window.matchMedia?.(UPRIGHT).matches ?? false)
+function screenShape() {
+  return Object.keys(SHAPES).find((shape) => window.matchMedia?.(SHAPES[shape]).matches) ?? 'wide'
+}
+
+function useScreenShape() {
+  const [shape, setShape] = useState(screenShape)
   useEffect(() => {
-    const query = window.matchMedia?.(UPRIGHT)
-    const update = () => setUpright(query.matches)
-    query?.addEventListener?.('change', update)
-    return () => query?.removeEventListener?.('change', update)
+    const update = () => setShape(screenShape())
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
   }, [])
-  return upright
+  return shape
 }
 
 function LoadingScreen({ onComplete }) {
@@ -108,7 +113,7 @@ function LoadingScreen({ onComplete }) {
   // 'none' → 'main' (clouds and the cyclist) → 'all' (plants too)
   const [pictures, setPictures] = useState('none')
   const [still] = useState(prefersReducedMotion)
-  const scene = useUpright() ? SCENES.upright : SCENES.wide
+  const scene = SCENES[useScreenShape()]
   const pathRef = useRef(null)
   const riderRef = useRef(null)
   const trailRef = useRef(null)

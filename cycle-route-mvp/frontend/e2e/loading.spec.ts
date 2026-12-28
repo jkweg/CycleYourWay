@@ -45,7 +45,9 @@ test('ekran ładowania: spóźnione obrazy niczego nie przesuwają', async ({ pa
   expect(await places()).toEqual(before)
 })
 
-test('ekran ładowania przy ograniczonym ruchu: rowerzysta stoi na środku', async ({ page }) => {
+test('ekran ładowania przy ograniczonym ruchu: rowerzysta stoi na środku, pod napisem', async ({ page, isMobile }) => {
+  // A low, wide window leaves the least room between the words and the hills.
+  if (!isMobile) await page.setViewportSize({ width: 1900, height: 815 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   // Without the main picture the page is not ready yet, so there is time to look twice.
   await page.route(/mountains.*\.webp$/, async route => {
@@ -62,5 +64,7 @@ test('ekran ładowania przy ograniczonym ruchu: rowerzysta stoi na środku', asy
   const { width } = page.viewportSize()!
   expect(first!.x).toBeGreaterThan(0)
   expect(first!.x + first!.width).toBeLessThan(width)
+  const words = (await page.locator('.ls-words').boundingBox())!
+  expect(first!.y).toBeGreaterThanOrEqual(words.y + words.height)
   await expect(welcome(page)).toHaveCount(0, { timeout: 15_000 })
 })
