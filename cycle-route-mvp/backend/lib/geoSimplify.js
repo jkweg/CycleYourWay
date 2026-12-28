@@ -3,60 +3,59 @@
  * Keeps elevation when present. Tolerance in meters (approx via degree scale).
  */
 
-const toRad = (deg) => (deg * Math.PI) / 180;
+const METERS_PER_DEGREE = (6371000 * Math.PI) / 180;
 
-const haversineMeters = (a, b) => {
-  const earth = 6371000;
-  const dLat = toRad(b[1] - a[1]);
-  const dLng = toRad(b[0] - a[0]);
-  const lat1 = toRad(a[1]);
-  const lat2 = toRad(b[1]);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-  return 2 * earth * Math.asin(Math.min(1, Math.sqrt(h)));
-};
+/**
+ * The line is simplified in pieces of this many points. The work grows with the square of a
+ * piece in the worst case, so without the limit one dense route would block the server.
+ */
+const PIECE_POINTS = 500;
 
-const perpendicularDistanceMeters = (point, start, end) => {
-  if (start[0] === end[0] && start[1] === end[1]) {
-    return haversineMeters(point, start);
+const metersPerLngDegree = (lat) => METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
+
+/** The point farthest from the straight line between two others, on a locally flat map. */
+const findFarthest = (points, first, last) => {
+  const [lng, lat] = points[first];
+  // The larger scale of the two ends: the distance may come out too long, never too short.
+  const lngScale = Math.max(metersPerLngDegree(lat), metersPerLngDegree(points[last][1]));
+  const x1 = (points[last][0] - lng) * lngScale;
+  const y1 = (points[last][1] - lat) * METERS_PER_DEGREE;
+  const lengthSquared = x1 * x1 + y1 * y1;
+
+  let index = first;
+  let maxSquared = 0;
+  for (let i = first + 1; i < last; i += 1) {
+    const x = (points[i][0] - lng) * lngScale;
+    const y = (points[i][1] - lat) * METERS_PER_DEGREE;
+    const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, (x * x1 + y * y1) / lengthSquared));
+    const squared = (x - t * x1) ** 2 + (y - t * y1) ** 2;
+    if (squared > maxSquared) {
+      index = i;
+      maxSquared = squared;
+    }
   }
-  // Local equirectangular projection around start.
-  const cosLat = Math.cos(toRad(start[1]));
-  const x0 = (point[0] - start[0]) * cosLat;
-  const y0 = point[1] - start[1];
-  const x1 = (end[0] - start[0]) * cosLat;
-  const y1 = end[1] - start[1];
-  const denom = x1 * x1 + y1 * y1;
-  const t = denom === 0 ? 0 : Math.max(0, Math.min(1, (x0 * x1 + y0 * y1) / denom));
-  const proj = {
-    lng: start[0] + t * (end[0] - start[0]),
-    lat: start[1] + t * (end[1] - start[1]),
-  };
-  return haversineMeters(point, [proj.lng, proj.lat]);
+  return { index, distance: Math.sqrt(maxSquared) };
 };
 
 const douglasPeucker = (points, toleranceMeters) => {
   if (!Array.isArray(points) || points.length <= 2) return points || [];
 
-  let maxDistance = 0;
-  let index = 0;
   const end = points.length - 1;
-  for (let i = 1; i < end; i += 1) {
-    const distance = perpendicularDistanceMeters(points[i], points[0], points[end]);
-    if (distance > maxDistance) {
-      index = i;
-      maxDistance = distance;
+  const kept = new Uint8Array(points.length);
+  kept[end] = 1;
+  for (let start = 0; start < end; start += PIECE_POINTS) {
+    kept[start] = 1;
+    const pending = [[start, Math.min(start + PIECE_POINTS, end)]];
+    while (pending.length > 0) {
+      const [first, last] = pending.pop();
+      const { index, distance } = findFarthest(points, first, last);
+      if (distance > toleranceMeters) {
+        kept[index] = 1;
+        pending.push([first, index], [index, last]);
+      }
     }
   }
-
-  if (maxDistance > toleranceMeters) {
-    const left = douglasPeucker(points.slice(0, index + 1), toleranceMeters);
-    const right = douglasPeucker(points.slice(index), toleranceMeters);
-    return left.slice(0, -1).concat(right);
-  }
-
-  return [points[0], points[end]];
+  return points.filter((_, i) => kept[i] === 1);
 };
 
 /**
