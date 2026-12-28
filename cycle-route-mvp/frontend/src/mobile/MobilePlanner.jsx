@@ -24,7 +24,7 @@ import { BrandMark } from '../components/brand/BikeGlyph'
 import ChunkFallback from '../components/ChunkFallback'
 import SavedRoutes from '../SavedRoutes'
 import { CLIMB_PREFERENCES, RIDE_STYLES } from '../lib/routePreferences'
-import { getElevationGainMeters } from '../lib/routeStats'
+import { formatShare, getElevationGainMeters } from '../lib/routeStats'
 import { Notice } from '../components/ui/controls'
 import { Bush, GoCircle } from '../components/ui/ornaments'
 import { RIDE_STYLE_COLORS, STICKERS } from '../lib/ornaments'
@@ -406,11 +406,14 @@ function ResultCard({ p, onExpand, handle, label }) {
               role="radio"
               aria-checked={p.selectedRouteIndex === alt.index}
               onClick={() => p.handleSelectVariant(alt.index)}
-              className={`tap h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
-                p.selectedRouteIndex === alt.index ? 'bg-ink text-vanilla' : 'border-[1.5px] border-sand text-ink'
+              className={`tap h-12 shrink-0 rounded-2xl border-[1.5px] px-3 text-left text-[13px] leading-tight ${
+                p.selectedRouteIndex === alt.index ? 'border-ink bg-ink text-vanilla' : 'border-sand text-ink'
               }`}
             >
-              {formatKm(alt.distanceKm)} km · {alt.durationLabel}
+              <span className="block font-semibold">{alt.names[0] || `Trasa ${alt.index + 1}`}</span>
+              <span className="block whitespace-nowrap">
+                {formatKm(alt.distanceKm)} km · {alt.durationLabel} · rowerowe {formatShare(alt.bikeShare)}
+              </span>
             </button>
           ))}
         </div>

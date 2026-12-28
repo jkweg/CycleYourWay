@@ -9,12 +9,11 @@ const { directionsBudget, persistentQuota } = require("./lib/providerBudget");
 const { runWithActor } = require("./lib/persistentQuota");
 const { createActorResolver } = require("./lib/requestActor");
 const {
-  rankFeaturesByPreferences,
   featurePreferenceScore,
 } = require("./lib/routeRanking");
 const { geocodePolishAddress, reverseGeocodePolish } = require("./lib/geocode");
 const { directionsGeoJsonUrl } = require("./lib/orsConfig");
-const { isAlternativesLimitError } = require("./lib/orsErrors");
+const { bikeRoadShare, orderByPreferences, pickVariants } = require("./lib/routeVariants");
 const { uniqueLoopSeeds } = require("./lib/loopSeeds");
 const {
   TtlCache,
@@ -176,9 +175,10 @@ const haversineMeters = (a, b) => {
   return 2 * earthRadius * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 
-// ORS: alternatywne trasy są dozwolone tylko do 100 km. Powyżej liczymy
-// pojedynczą trasę, żeby długie przejazdy nadal działały.
-const ALTERNATIVE_ROUTES_MAX_METERS = 95000;
+// Dłuższe trasy A→B liczymy bez wariantów (tę samą granicę ma frontend).
+const VARIANTS_MAX_METERS = 95000;
+const VARIANT_TIMEOUT_MS = 15000;
+const VARIANT_PROFILES = ["cycling-regular", "cycling-road", "cycling-mountain"];
 
 const friendlyOrsError = (apiData) => {
   const code = apiData?.error?.code;
@@ -200,21 +200,6 @@ const getExtraInfo = ({ avoidMainRoads = false, preferAsphalt = false } = {}) =>
   if (avoidMainRoads) extras.push("waytype");
   if (preferAsphalt && !extras.includes("surface")) extras.push("surface");
   return extras;
-};
-
-const optimizeGeoJsonForPreferences = (
-  geoJson,
-  { avoidMainRoads = false, preferAsphalt = false } = {},
-) => {
-  if (!geoJson?.features?.length) return geoJson;
-  if (!avoidMainRoads && !preferAsphalt) return geoJson;
-  return {
-    ...geoJson,
-    features: rankFeaturesByPreferences(geoJson.features, {
-      avoidMainRoads,
-      preferAsphalt,
-    }),
-  };
 };
 
 const BUDGET_MESSAGES = {
@@ -366,11 +351,12 @@ app.post("/api/route", async (req, res) => {
       lng: coordinates[coordinates.length - 1][0],
     };
     const straightLineMeters = haversineMeters(routeStart, routeEnd);
+    const isTwoPoint = coordinates.length === 2;
     // Fast-first: alternatives only when the client explicitly asks for them.
     const useAlternatives =
       Boolean(includeAlternatives) &&
-      coordinates.length === 2 &&
-      straightLineMeters <= ALTERNATIVE_ROUTES_MAX_METERS;
+      isTwoPoint &&
+      straightLineMeters <= VARIANTS_MAX_METERS;
 
     const routingOptions = buildOrsRoutingOptions({ climbPreference: climbs });
     const routeTimeoutMs = Math.min(
@@ -385,7 +371,8 @@ app.post("/api/route", async (req, res) => {
       instructions_format: "text",
       language: "pl",
       extra_info: getExtraInfo({
-        avoidMainRoads: wantQuiet,
+        // Two-point routes are compared, and way types tell cycle paths from roads.
+        avoidMainRoads: wantQuiet || isTwoPoint,
         preferAsphalt: wantAsphalt,
       }),
     };
@@ -394,119 +381,107 @@ app.post("/api/route", async (req, res) => {
       routePayload.options = routingOptions;
     }
 
-    if (useAlternatives) {
-      routePayload.alternative_routes = {
-        target_count: 3,
-        weight_factor: 1.6,
-        share_factor: 0.6,
-      };
-    }
-
-    const cacheKey = buildRouteCacheKey({
+    const cacheKeyFor = (withAlternatives) => buildRouteCacheKey({
       coordinates,
       profile: requestedProfile,
       rideStyle: style,
       climbPreference: climbs,
       preferAsphalt: wantAsphalt,
       avoidMainRoads: wantQuiet,
-      includeAlternatives: useAlternatives,
+      includeAlternatives: withAlternatives,
     });
-    const cached = orsResponseCache.get(cacheKey);
+    const cached = orsResponseCache.get(cacheKeyFor(useAlternatives));
     if (cached) {
       return res.status(200).json(cached);
     }
 
-    let orsResponse;
-    let lastError;
-    let usedProfile = requestedProfile;
-
-    const postDirections = async (profileName, payload) =>
-      directionsBudget.runWithRetry(() => axios.post(directionsGeoJsonUrl(profileName), payload, {
+    const postDirections = (profileName, timeout) =>
+      axios.post(directionsGeoJsonUrl(profileName), routePayload, {
         headers: {
           Authorization: ORS_API_KEY,
           "Content-Type": "application/json",
         },
-        timeout: routeTimeoutMs,
-      }));
+        timeout,
+      });
 
-    for (const currentProfile of profilesQueue) {
-      try {
-        orsResponse = await postDirections(currentProfile, routePayload);
-        usedProfile = currentProfile;
-        if (currentProfile !== requestedProfile) {
-          console.warn(
-            `OpenRouteService fallback used: ${requestedProfile} -> ${currentProfile}`,
-          );
-        }
-        break;
-      } catch (error) {
-        let failure = error;
-        lastError = failure;
-
-        if (
-          useAlternatives &&
-          routePayload.alternative_routes &&
-          isAlternativesLimitError(failure)
-        ) {
-          const singlePayload = { ...routePayload };
-          delete singlePayload.alternative_routes;
-          try {
-            orsResponse = await postDirections(currentProfile, singlePayload);
-            usedProfile = currentProfile;
-            console.warn(
-              `OpenRouteService alternatives rejected; retried single route on ${currentProfile}`,
-            );
-            break;
-          } catch (retryError) {
-            failure = retryError;
-            lastError = retryError;
-          }
-        }
-
-        const status = failure.response?.status;
-        const detailsText = JSON.stringify(failure.response?.data || "");
-        const canFallback =
-          status === 403 ||
-          /disallow/i.test(detailsText) ||
-          status === 404;
-
-        if (!canFallback) {
-          throw failure;
-        }
-
-        console.warn(
-          `${currentProfile} failed (${status}), trying next cycling profile`,
-        );
-      }
-    }
-
-    if (!orsResponse) {
-      throw lastError || new Error("No response from OpenRouteService");
-    }
-
-    const responseData = optimizeGeoJsonForPreferences(orsResponse.data, {
-      avoidMainRoads: wantQuiet,
-      preferAsphalt: wantAsphalt,
+    const prepareFeature = (feature, orsProfile) => withDisplaySimplifiedGeometry({
+      ...feature,
+      properties: {
+        ...feature.properties,
+        ...(isTwoPoint && { cyw_bike_share: bikeRoadShare(feature) }),
+        cyw_prefs: {
+          rideStyle: style,
+          climbPreference: climbs,
+          preferAsphalt: wantAsphalt,
+          avoidMainRoads: wantQuiet,
+          orsProfile,
+        },
+      },
     });
 
-    if (responseData?.features?.[0]?.properties) {
-      responseData.features[0].properties.cyw_prefs = {
-        rideStyle: style,
-        climbPreference: climbs,
-        preferAsphalt: wantAsphalt,
-        avoidMainRoads: wantQuiet,
-        orsProfile: usedProfile,
-        includeAlternatives: useAlternatives,
-      };
-    }
+    const fetchFirstRoute = async () => {
+      let lastError;
+      for (const currentProfile of profilesQueue) {
+        try {
+          const { data } = await directionsBudget.runWithRetry(() => postDirections(currentProfile, routeTimeoutMs));
+          if (currentProfile !== requestedProfile) {
+            console.warn(
+              `OpenRouteService fallback used: ${requestedProfile} -> ${currentProfile}`,
+            );
+          }
+          return {
+            ...data,
+            features: (data.features || []).map((feature) => prepareFeature(feature, currentProfile)),
+          };
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          const detailsText = JSON.stringify(error.response?.data || "");
+          const canFallback =
+            status === 403 ||
+            /disallow/i.test(detailsText) ||
+            status === 404;
+          if (!canFallback) throw error;
+          console.warn(
+            `${currentProfile} failed (${status}), trying next cycling profile`,
+          );
+        }
+      }
+      throw lastError;
+    };
 
-    if (Array.isArray(responseData?.features)) {
-      responseData.features = responseData.features.map((feature) =>
-        withDisplaySimplifiedGeometry(feature),
-      );
+    // The client asks for the single route first, so this is normally already in the cache.
+    let route = orsResponseCache.get(cacheKeyFor(false));
+    if (!route) {
+      route = await fetchFirstRoute();
+      orsResponseCache.set(cacheKeyFor(false), route);
     }
+    const [first] = route.features;
+    if (!useAlternatives || !first) return res.status(200).json(route);
 
-    orsResponseCache.set(cacheKey, responseData);
+    // One question per remaining profile and no retry: a variant that fails is simply not offered.
+    const firstProfile = first.properties.cyw_prefs.orsProfile;
+    const answers = await Promise.allSettled(
+      VARIANT_PROFILES
+        .filter((profileName) => profileName !== firstProfile)
+        .map(async (profileName) => {
+          const { data } = await directionsBudget.run(() => postDirections(profileName, VARIANT_TIMEOUT_MS));
+          return prepareFeature(data.features[0], profileName);
+        }),
+    );
+    const failed = answers.filter(({ status }) => status === "rejected");
+    for (const { reason } of failed) console.warn("Route variant skipped:", reason.message);
+
+    const features = pickVariants(
+      first,
+      answers.flatMap(({ value }) => value || []),
+      { roadBike: firstProfile === "cycling-road" },
+    );
+    const responseData = {
+      ...route,
+      features: orderByPreferences(features, { avoidMainRoads: wantQuiet, preferAsphalt: wantAsphalt }),
+    };
+    if (failed.length === 0) orsResponseCache.set(cacheKeyFor(true), responseData);
     return res.status(200).json(responseData);
   } catch (error) {
     if (sendBudgetError(error, res)) return;

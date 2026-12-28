@@ -3,6 +3,7 @@ import {
   buildElevationProfile,
   buildRouteAlternatives,
   formatDurationShort,
+  formatShare,
   getElevationGainMeters,
   getMainRoadSharePercent,
   getRouteSummary,
@@ -251,5 +252,31 @@ describe('routeStats', () => {
     expect(alternatives).toHaveLength(2)
     expect(alternatives[0].distanceKm).toBe(10)
     expect(alternatives[0].mainRoadShare).toBe(40)
+    expect(alternatives.map(({ bikeShare }) => bikeShare)).toEqual([null, null])
+    // Without road data only the length can be named.
+    expect(alternatives.map(({ names }) => names)).toEqual([['Najkrótsza'], []])
+    expect([null, 0, 64.6].map(formatShare)).toEqual(['—', '0%', '65%'])
+  })
+
+  it('names variants only for a clear, measured lead', () => {
+    const names = (...rows) => buildRouteAlternatives({
+      features: rows.map(([distance, duration, bike, main]) => ({
+        properties: {
+          summary: { distance, duration },
+          extras: { waytype: { summary: [{ value: 2, amount: main }] } },
+          cyw_bike_share: bike,
+        },
+      })),
+    }).map((alternative) => alternative.names)
+
+    // Wawel – Tyniec with three ORS profiles.
+    expect(names([13790, 2820, 65, 10], [11730, 2340, 1, 89], [12760, 2580, 32, 40])).toEqual([
+      ['Najwięcej dróg rowerowych', 'Najspokojniejsza'],
+      ['Najszybsza', 'Najkrótsza'],
+      [],
+    ])
+    expect(names([8000, 1800, 40, 33], [8000, 1790, 42, 25])).toEqual([[], []])
+    expect(names([8000, 1800, 91, 0], [9000, 1200, null, 86])).toEqual([['Najkrótsza'], []])
+    expect(names([8000, 1800, 91, 0])).toEqual([[]])
   })
 })
