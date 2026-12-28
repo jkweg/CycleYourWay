@@ -38,6 +38,16 @@ const frame = (page: Page) => map(page).evaluate(area => {
   }
 })
 
+/** Czeka, aż mapa stanie: po zmianie wysokości panelu dojeżdża do kadru jeszcze przez chwilę. */
+async function settled(page: Page) {
+  let last = ''
+  await expect.poll(async () => {
+    const previous = last
+    last = JSON.stringify(await frame(page))
+    return last === previous
+  }, { intervals: [400] }).toBe(true)
+}
+
 /** Pomiary do komunikatu błędu: WebKit działa tylko w CI, więc jeden przebieg ma dać odpowiedź. */
 const measures = async (page: Page, path: Locator) => JSON.stringify({
   frame: await frame(page), line: await lineBox(path), outline: await path.boundingBox(),
@@ -181,6 +191,7 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await openSharedRoute(page)
   // Bez wcześniejszego ruchu trasa dopasowuje się do miejsca nad panelem.
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
+  await settled(page)
   const middle = async () => { const box = await lineBox(line(page)); return box.y + box.height / 2 }
   const above = await middle()
   const { zoom } = await frame(page)
@@ -189,9 +200,10 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await expect.poll(middle).toBeGreaterThan(above + 50)
   await page.getByRole('button', { name: /^Pokaż panel/ }).click()
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
-  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
-  await expect.poll(async () => (await frame(page)).zoom).toBe(zoom)
-  await expect.poll(middle, `${fitted} → ${await measures(page, line(page))}`).toBeCloseTo(above, 0)
+  await settled(page)
+  const refitted = `${fitted} → ${await measures(page, line(page))}`
+  expect((await frame(page)).zoom, refitted).toBe(zoom)
+  expect(await middle(), refitted).toBeCloseTo(above, 0)
 
   await dragMap(page, 140)
   expect(await middle()).toBeCloseTo(above + 140, 0)
@@ -296,7 +308,7 @@ test('dołączone warianty nie cofają ruchu mapy, a wybrany wariant i nowa tras
   await expect.poll(async () => (await line(page).boundingBox())!.height).toBeGreaterThan(100)
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
   await expect.poll(() => hiddenPixels(page, isMobile)).toBe(0)
-  await page.waitForTimeout(400)
+  await settled(page)
 
   await dragMap(page, 140)
   const chosen = page.locator('.leaflet-overlay-pane path[stroke="#ee5a36"]')
