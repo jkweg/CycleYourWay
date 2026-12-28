@@ -75,6 +75,7 @@ Do tego: testy głównych ścieżek w Chromium i WebKit przechodzą w CI, w PLAN
 | U14 | **Konto w planerze na komputerze.** Po zalogowaniu w planerze jest tylko „Wyloguj”; żeby otworzyć konto i statystyki, trzeba wrócić na stronę główną. Dodać przycisk w tym samym miejscu i stylu co na telefonie. | czeka na decyzję właściciela |
 | U15 | **Niebieska mapa po jeździe.** Na telefonie po zakończeniu jazdy mapa przez ok. 1 s jest niebieska, zanim wczytają się kafelki. Błąd starszy niż nowy wygląd. | do zrobienia |
 | U16 | **Ikona aplikacji.** Ikona na ekranie telefonu jest nadal brązowa (`#2A1A12`), a ekran startowy już zielony. Przygotować ikonę w nowej palecie i pokazać właścicielowi przed zmianą. | czeka na decyzję właściciela |
+| U17 | **Ekran ładowania w stylu strony głównej.** Prośba właściciela z 28.12.2026: lekka poprawa, inny rowerek, krzaczki, całość ma pasować do strony głównej. Jasne niebo zamiast ciemnej zieleni, malowany rowerzysta ze strony głównej jedzie po pomarańczowej trasie (nadal pokazuje postęp), na dole krzaki i trawy. Czas trwania, „Pomiń” i dostępność bez zmian. Warunki: bez ciemnego błysku przed intro, przejście w stronę bez skoku, LCP nie gorsze niż po W19, wersja przy ograniczonym ruchu. Ekran startowy Androida zostaje zielony (osobna decyzja). Robi Interfejs. | w toku |
 
 ### Jakość (rola: Kontrola)
 
