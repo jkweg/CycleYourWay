@@ -17,7 +17,10 @@ const user = { id: '22222222-2222-4222-8222-222222222222', email: 'test@example.
 const map = (page: Page) => page.locator('.leaflet-container')
 const line = (page: Page) => page.locator('.leaflet-overlay-pane path[fill="none"]')
 
-/** Położenie samej linii. Ramka z obrysem zmienia się w WebKit, gdy trasa się rysuje, choć mapa stoi. */
+/**
+ * Położenie samej linii, bez obrysu, który w WebKit zmienia wymiary przy tym samym kadrze. Po przybliżaniu Leaflet
+ * stawia warstwę z linią z dokładnością do ułamka piksela, więc czy mapa stoi, sprawdza `frame`, a nie linia.
+ */
 const lineBox = (path: Locator) => path.evaluate((element: SVGPathElement) => {
   const svg = element.ownerSVGElement!
   const [frame, view, box] = [svg.getBoundingClientRect(), svg.viewBox.baseVal, element.getBBox()]
@@ -194,20 +197,18 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await settled(page)
   const middle = async () => { const box = await lineBox(line(page)); return box.y + box.height / 2 }
   const above = await middle()
-  const { zoom } = await frame(page)
-  const fitted = await measures(page, line(page))
+  const fitted = await frame(page)
+  const first = await measures(page, line(page))
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await expect.poll(middle).toBeGreaterThan(above + 50)
   await page.getByRole('button', { name: /^Pokaż panel/ }).click()
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
   await settled(page)
-  const refitted = `${fitted} → ${await measures(page, line(page))}`
-  expect((await frame(page)).zoom, refitted).toBe(zoom)
-  expect(await middle(), refitted).toBeCloseTo(above, 0)
+  expect(await frame(page), `${first} → ${await measures(page, line(page))}`).toEqual(fitted)
 
   await dragMap(page, 140)
-  expect(await middle()).toBeCloseTo(above + 140, 0)
   const moved = await frame(page)
+  expect(moved.markers).toEqual(fitted.markers.map(([x, y]) => [x, y + 140]))
   const before = await measures(page, line(page))
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await page.waitForTimeout(700)
