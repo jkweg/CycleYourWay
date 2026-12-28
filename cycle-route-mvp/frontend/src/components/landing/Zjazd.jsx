@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Footer, Header } from './Frame'
 import { finishJump, watchForChangeOfMind } from './jump'
 import { Forest, Hero, History, Navigation, Plan, Valley } from './Sections'
@@ -82,7 +82,7 @@ export default function Zjazd({
   }, [whole])
   useEffect(() => {
     if (whole) return undefined
-    return afterOpening(rootRef.current, () => setWhole(true))
+    return afterOpening(rootRef.current, () => startTransition(() => setWhole(true)))
   }, [whole])
 
   return (
