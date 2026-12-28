@@ -14,6 +14,8 @@ const MIN_MS = 2600
 const FINISH_MS = 450
 const EXIT_MS = 720
 const WAITING_CAP = 0.92
+// On a slow connection the largest picture of the page goes first, but the cyclist waits no longer than this.
+const YIELD_MS = 700
 
 // `route` runs from edge to edge. `start` and `parked` are the cyclist's places on it (0..1)
 // at the beginning and while the page is still loading; the finish takes them out of the view.
@@ -68,6 +70,12 @@ function pageReady() {
   return Promise.all([loaded, fonts.catch(() => undefined)])
 }
 
+/** The largest picture of the landing page, under this screen. The planner has none. */
+function openingPictureIsHere() {
+  const picture = document.querySelector('img[fetchpriority="high"]')
+  return Boolean(picture?.complete && picture.naturalWidth)
+}
+
 /** A picture that shows softly once it is here. Its place is set in CSS, so nothing moves. */
 function Picture({ className, ...rest }) {
   const [loaded, setLoaded] = useState(false)
@@ -97,6 +105,8 @@ function useUpright() {
 function LoadingScreen({ onComplete }) {
   const [percent, setPercent] = useState(0)
   const [exiting, setExiting] = useState(false)
+  // 'none' → 'main' (clouds and the cyclist) → 'all' (plants too)
+  const [pictures, setPictures] = useState('none')
   const [still] = useState(prefersReducedMotion)
   const scene = useUpright() ? SCENES.upright : SCENES.wide
   const pathRef = useRef(null)
@@ -121,6 +131,7 @@ function LoadingScreen({ onComplete }) {
 
     pageReady().then(() => {
       ready = true
+      setPictures('all')
     })
 
     const draw = (p) => {
@@ -141,6 +152,9 @@ function LoadingScreen({ onComplete }) {
 
     const tick = (now) => {
       const elapsed = now - started
+      if (elapsed >= YIELD_MS || openingPictureIsHere()) {
+        setPictures((current) => (current === 'none' ? 'main' : current))
+      }
       const waiting = easeInOutCubic(Math.min(1, Math.max(0, elapsed) / minMs)) * WAITING_CAP
       if (ready && elapsed >= minMs && finishFrom === null) {
         finishFrom = waiting
@@ -183,8 +197,12 @@ function LoadingScreen({ onComplete }) {
       aria-valuenow={percent}
       aria-label="Ładowanie Cycle Your Way"
     >
-      <Picture className="ls-cloud ls-cloud--left" src={cloudOne} width="653" height="278" fetchPriority="low" />
-      <Picture className="ls-cloud ls-cloud--right" src={cloudTwo} width="494" height="236" fetchPriority="low" />
+      {pictures === 'none' ? null : (
+        <>
+          <Picture className="ls-cloud ls-cloud--left" src={cloudOne} width="653" height="278" />
+          <Picture className="ls-cloud ls-cloud--right" src={cloudTwo} width="494" height="236" />
+        </>
+      )}
 
       <div className="ls-words">
         <p className="ls-title">
@@ -209,22 +227,30 @@ function LoadingScreen({ onComplete }) {
             </g>
           </svg>
           <div ref={riderRef} className="ls-rider">
-            <Picture
-              className="ls-cyclist"
-              src={cyclist}
-              width="480"
-              height="440"
-              style={{
-                width: `${(100 * scene.rider) / scene.width}%`,
-                transformOrigin: `${100 * REAR_WHEEL}% ${100 * GROUND}%`,
-                transform: `translate(${-100 * REAR_WHEEL}%, ${-100 * GROUND}%) rotate(var(--tilt, 0deg))`,
-              }}
-            />
+            {pictures === 'none' ? null : (
+              <Picture
+                className="ls-cyclist"
+                src={cyclist}
+                width="480"
+                height="440"
+                fetchPriority="high"
+                style={{
+                  width: `${(100 * scene.rider) / scene.width}%`,
+                  transformOrigin: `${100 * REAR_WHEEL}% ${100 * GROUND}%`,
+                  transform: `translate(${-100 * REAR_WHEEL}%, ${-100 * GROUND}%) rotate(var(--tilt, 0deg))`,
+                }}
+              />
+            )}
           </div>
-          <Picture className="ls-plant ls-plant--bush-left" src={bush} width="340" height="264" fetchPriority="low" />
-          <Picture className="ls-plant ls-plant--grass-left" src={grass} width="224" height="149" fetchPriority="low" />
-          <Picture className="ls-plant ls-plant--grass-right" src={grass} width="224" height="149" fetchPriority="low" />
-          <Picture className="ls-plant ls-plant--bush-right" src={bush} width="340" height="264" fetchPriority="low" />
+          {/* The plants wait for the whole page. */}
+          {pictures === 'all' ? (
+            <>
+              <Picture className="ls-plant ls-plant--bush-left" src={bush} width="340" height="264" />
+              <Picture className="ls-plant ls-plant--grass-left" src={grass} width="224" height="149" />
+              <Picture className="ls-plant ls-plant--grass-right" src={grass} width="224" height="149" />
+              <Picture className="ls-plant ls-plant--bush-right" src={bush} width="340" height="264" />
+            </>
+          ) : null}
           <svg viewBox={viewBox} aria-hidden="true">
             <path d={scene.front} fill="#606c38" />
           </svg>
