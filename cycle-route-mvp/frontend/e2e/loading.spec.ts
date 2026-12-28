@@ -69,3 +69,46 @@ test('ekran ładowania przy ograniczonym ruchu: rowerzysta stoi na środku, pod 
   expect(first!.y).toBeGreaterThanOrEqual(words.y + words.height)
   await expect(welcome(page)).toHaveCount(0, { timeout: 15_000 })
 })
+
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+  test(`ekran ładowania z tekstem 200% na ${size.width}×${size.height}: wszystko widać i nic na siebie nie nachodzi`, async ({ page }) => {
+    await page.setViewportSize(size)
+    // Bez głównego obrazu strona nie jest gotowa, więc ekran zostaje.
+    let release = () => {}
+    const late = new Promise<void>(resolve => { release = resolve })
+    await page.route(/mountains.*\.webp$/, async route => {
+      await late
+      await route.continue()
+    })
+    await page.goto('/', { waitUntil: 'commit' })
+    await expect(page.locator('.ls-cyclist.is-loaded')).toBeVisible()
+    await page.evaluate(() => {
+      const parts = [...document.querySelectorAll<HTMLElement>('.loading-screen, .loading-screen *')]
+      const sizes = parts.map(part => parseFloat(getComputedStyle(part).fontSize))
+      parts.forEach((part, index) => { part.style.fontSize = `${sizes[index] * 2}px` })
+    })
+
+    const problems = () => page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+      const [words, cyclist, scene, skip, percent] =
+        ['.ls-words', '.ls-cyclist', '.ls-scene', '.ls-bar button', '.ls-percent'].map(box)
+      const wide = (selector: string) => document.querySelector(selector)!.scrollWidth > innerWidth
+      const outside = (part: DOMRect) =>
+        part.left < 0 || part.top < 0 || part.right > innerWidth || part.bottom > innerHeight
+      return Object.entries({
+        'słowa szersze niż okno': wide('.ls-words'),
+        'pasek szerszy niż okno': wide('.ls-bar'),
+        'słowa poza oknem': outside(words),
+        '„Pomiń” poza oknem': outside(skip),
+        'procent poza oknem': outside(percent),
+        'krajobraz na słowach': Math.min(scene.top, cyclist.top) < words.bottom - 1,
+        'krajobraz na pasku': scene.bottom > Math.min(skip.top, percent.top) + 1,
+        'procent na „Pomiń”': percent.left < skip.right && percent.top < skip.bottom,
+      }).filter(([, wrong]) => wrong).map(([name]) => name)
+    })
+    await expect.poll(problems).toEqual([])
+    await expect(page.locator('.ls-lead')).toHaveCSS('font-size', '36px')
+    release()
+    await expect(welcome(page)).toHaveCount(0, { timeout: 15_000 })
+  })
+}

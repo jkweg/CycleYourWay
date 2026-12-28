@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import bush from '../assets/planer/k-jagody.webp'
 import grass from '../assets/planer/k-trawa.webp'
 import cloudOne from '../assets/landing/cloud-1.avif'
@@ -62,6 +62,9 @@ const SHAPES = { upright: '(max-aspect-ratio: 3/4)', low: '(min-aspect-ratio: 2/
 const REAR_WHEEL = 0.203
 const FRONT_WHEEL = 0.794
 const GROUND = 0.99
+// The height of the route in every view box. A taller cyclist stands out above the scene.
+const ROUTE_Y = 150
+const RIDER_RATIO = 440 / 480
 
 function pageReady() {
   const loaded =
@@ -107,13 +110,74 @@ function useScreenShape() {
   return shape
 }
 
+/**
+ * Room for enlarged text. The usual look stays while everything fits. When it does not (the text size of the
+ * phone or browser is much larger), the landscape gets lower first, then the title, and at last the landscape goes.
+ * Returns the scene to draw, or null.
+ */
+function useFittingScene(rootRef, wordsRef, titleRef, barRef) {
+  const usual = useScreenShape()
+  const [shape, setShape] = useState(usual)
+
+  useLayoutEffect(() => {
+    const [root, words, title, bar] = [rootRef, wordsRef, titleRef, barRef].map((ref) => ref.current)
+    const fits = (name, headroom = 0) => {
+      const { width, height, rider } = SCENES[name] ?? { width: 1, height: 0, rider: 0 }
+      const above = headroom * Math.max(0, rider * RIDER_RATIO - ROUTE_Y)
+      const land = (root.clientWidth * (height + above)) / width
+      return (
+        Math.max(words.scrollWidth, bar.scrollWidth) <= root.clientWidth &&
+        words.offsetTop + words.offsetHeight + land + bar.offsetHeight <= root.clientHeight
+      )
+    }
+    const fit = () => {
+      root.removeAttribute('data-tight')
+      title.style.zoom = ''
+      if (fits(usual)) return setShape(usual)
+
+      root.setAttribute('data-tight', '')
+      const lower = usual === 'upright' ? 'wide' : usual
+      for (const [name, smallest] of [[usual, 0.6], [lower, 0.35], [null, 0.1]]) {
+        for (let zoom = 1; zoom >= smallest; zoom -= 0.05) {
+          title.style.zoom = String(zoom)
+          if (fits(name, 1)) return setShape(name)
+        }
+      }
+      return setShape(null)
+    }
+
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    })
+    let gone = false
+    const start = () => {
+      if (!gone) [root, words, bar].forEach((part) => observer.observe(part))
+    }
+    // The spare font is wider than the real one, so it must not decide.
+    Promise.resolve(document.fonts?.load('400 1em Anton')).then(start, start)
+    return () => {
+      gone = true
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [usual, rootRef, wordsRef, titleRef, barRef])
+
+  return shape && SCENES[shape]
+}
+
 function LoadingScreen({ onComplete }) {
   const [percent, setPercent] = useState(0)
   const [exiting, setExiting] = useState(false)
   // 'none' → 'main' (clouds and the cyclist) → 'all' (plants too)
   const [pictures, setPictures] = useState('none')
   const [still] = useState(prefersReducedMotion)
-  const scene = SCENES[useScreenShape()]
+  const rootRef = useRef(null)
+  const wordsRef = useRef(null)
+  const titleRef = useRef(null)
+  const barRef = useRef(null)
+  const scene = useFittingScene(rootRef, wordsRef, titleRef, barRef)
   const pathRef = useRef(null)
   const riderRef = useRef(null)
   const trailRef = useRef(null)
@@ -140,8 +204,8 @@ function LoadingScreen({ onComplete }) {
     })
 
     const draw = (p) => {
-      const { start, parked, rider, width, height } = sceneRef.current
-      if (pathRef.current && riderRef.current && trailRef.current) {
+      if (sceneRef.current && pathRef.current && riderRef.current && trailRef.current) {
+        const { start, parked, rider, width, height } = sceneRef.current
         // Reduced motion: the cyclist stands in the middle, only the number changes.
         const waiting = still ? 0.6 : Math.min(1, p / WAITING_CAP)
         const leaving = still ? 0 : Math.max(0, (p - WAITING_CAP) / (1 - WAITING_CAP))
@@ -191,10 +255,11 @@ function LoadingScreen({ onComplete }) {
     window.setTimeout(() => onCompleteRef.current?.(), EXIT_MS)
   }
 
-  const viewBox = `0 0 ${scene.width} ${scene.height}`
+  const viewBox = scene && `0 0 ${scene.width} ${scene.height}`
 
   return (
     <div
+      ref={rootRef}
       className={`intro-screen loading-screen ${exiting ? 'intro-screen--exit' : ''}`}
       role="progressbar"
       aria-valuemin={0}
@@ -209,58 +274,60 @@ function LoadingScreen({ onComplete }) {
         </>
       )}
 
-      <div className="ls-words">
-        <p className="ls-title">
+      <div ref={wordsRef} className="ls-words">
+        <p ref={titleRef} className="ls-title">
           <span>Cycle</span> <span>Your Way</span>
         </p>
         <p className="ls-lead">Planer i nawigacja rowerowa</p>
       </div>
 
       <div className="ls-land">
-        <div className="ls-scene" style={{ aspectRatio: `${scene.width} / ${scene.height}` }}>
-          <svg viewBox={viewBox} aria-hidden="true">
-            <path d={scene.hill} fill="#c3d683" />
-            <path d={scene.meadow} fill="#9fb555" />
-            {scene.strokes.map(([color, d]) => (
-              <path key={color} className="ls-stroke" d={d} stroke={color} />
-            ))}
-            <path className="ls-ahead" d={scene.route} />
-            <path ref={pathRef} d={scene.route} fill="none" />
-            <g ref={trailRef} className="ls-trail">
-              <path d={scene.route} pathLength="1000" stroke="#fffdf1" strokeWidth="13" />
-              <path d={scene.route} pathLength="1000" stroke="#ee5a36" strokeWidth="7" />
-            </g>
-          </svg>
-          <div ref={riderRef} className="ls-rider">
-            {pictures === 'none' ? null : (
-              <Picture
-                className="ls-cyclist"
-                src={cyclist}
-                width="480"
-                height="440"
-                fetchPriority="high"
-                style={{
-                  width: `${(100 * scene.rider) / scene.width}%`,
-                  transformOrigin: `${100 * REAR_WHEEL}% ${100 * GROUND}%`,
-                  transform: `translate(${-100 * REAR_WHEEL}%, ${-100 * GROUND}%) rotate(var(--tilt, 0deg))`,
-                }}
-              />
-            )}
+        {scene && (
+          <div className={`ls-scene ${scene === SCENES.upright ? 'ls-scene--upright' : ''}`} style={{ aspectRatio: `${scene.width} / ${scene.height}` }}>
+            <svg viewBox={viewBox} aria-hidden="true">
+              <path d={scene.hill} fill="#c3d683" />
+              <path d={scene.meadow} fill="#9fb555" />
+              {scene.strokes.map(([color, d]) => (
+                <path key={color} className="ls-stroke" d={d} stroke={color} />
+              ))}
+              <path className="ls-ahead" d={scene.route} />
+              <path ref={pathRef} d={scene.route} fill="none" />
+              <g ref={trailRef} className="ls-trail">
+                <path d={scene.route} pathLength="1000" stroke="#fffdf1" strokeWidth="13" />
+                <path d={scene.route} pathLength="1000" stroke="#ee5a36" strokeWidth="7" />
+              </g>
+            </svg>
+            <div ref={riderRef} className="ls-rider">
+              {pictures === 'none' ? null : (
+                <Picture
+                  className="ls-cyclist"
+                  src={cyclist}
+                  width="480"
+                  height="440"
+                  fetchPriority="high"
+                  style={{
+                    width: `${(100 * scene.rider) / scene.width}%`,
+                    transformOrigin: `${100 * REAR_WHEEL}% ${100 * GROUND}%`,
+                    transform: `translate(${-100 * REAR_WHEEL}%, ${-100 * GROUND}%) rotate(var(--tilt, 0deg))`,
+                  }}
+                />
+              )}
+            </div>
+            {/* The plants wait for the whole page. */}
+            {pictures === 'all' ? (
+              <>
+                <Picture className="ls-plant ls-plant--bush-left" src={bush} width="340" height="264" />
+                <Picture className="ls-plant ls-plant--grass-left" src={grass} width="224" height="149" />
+                <Picture className="ls-plant ls-plant--grass-right" src={grass} width="224" height="149" />
+                <Picture className="ls-plant ls-plant--bush-right" src={bush} width="340" height="264" />
+              </>
+            ) : null}
+            <svg viewBox={viewBox} aria-hidden="true">
+              <path d={scene.front} fill="#606c38" />
+            </svg>
           </div>
-          {/* The plants wait for the whole page. */}
-          {pictures === 'all' ? (
-            <>
-              <Picture className="ls-plant ls-plant--bush-left" src={bush} width="340" height="264" />
-              <Picture className="ls-plant ls-plant--grass-left" src={grass} width="224" height="149" />
-              <Picture className="ls-plant ls-plant--grass-right" src={grass} width="224" height="149" />
-              <Picture className="ls-plant ls-plant--bush-right" src={bush} width="340" height="264" />
-            </>
-          ) : null}
-          <svg viewBox={viewBox} aria-hidden="true">
-            <path d={scene.front} fill="#606c38" />
-          </svg>
-        </div>
-        <div className="ls-bar">
+        )}
+        <div ref={barRef} className="ls-bar">
           <button type="button" onClick={skip}>
             Pomiń
           </button>

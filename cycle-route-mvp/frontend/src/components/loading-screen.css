@@ -237,26 +237,26 @@
   .ls-cloud--right {
     top: 44%;
   }
-  .ls-plant--bush-left {
-    left: -7%;
-    bottom: 3%;
-    width: 27%;
-  }
-  .ls-plant--grass-left {
-    left: 17%;
-    bottom: 9%;
-    width: 17%;
-  }
-  .ls-plant--grass-right {
-    right: 18%;
-    bottom: 10%;
-    width: 16%;
-  }
-  .ls-plant--bush-right {
-    right: -8%;
-    bottom: 3%;
-    width: 30%;
-  }
+}
+.ls-scene--upright .ls-plant--bush-left {
+  left: -7%;
+  bottom: 3%;
+  width: 27%;
+}
+.ls-scene--upright .ls-plant--grass-left {
+  left: 17%;
+  bottom: 9%;
+  width: 17%;
+}
+.ls-scene--upright .ls-plant--grass-right {
+  right: 18%;
+  bottom: 10%;
+  width: 16%;
+}
+.ls-scene--upright .ls-plant--bush-right {
+  right: -8%;
+  bottom: 3%;
+  width: 30%;
 }
 @media (max-height: 480px) and (min-width: 761px) {
   .ls-words {
@@ -270,6 +270,34 @@
   .ls-lead {
     display: none;
   }
+}
+
+/* Text enlarged so much that the usual layout has no room for it (useFittingScene). */
+.loading-screen[data-tight] .ls-words {
+  top: max(16px, var(--safe-area-inset-top, env(safe-area-inset-top)));
+  padding: 0 16px;
+}
+.loading-screen[data-tight] .ls-title {
+  white-space: normal;
+}
+.loading-screen[data-tight] .ls-lead {
+  display: block;
+  margin: 0.3em 0 0;
+  line-height: 1.2;
+}
+.loading-screen[data-tight] .ls-bar {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-inline: 12px;
+}
+.loading-screen[data-tight] .ls-bar button {
+  padding-inline: 16px;
+}
+.loading-screen[data-tight] .ls-status {
+  display: none;
+}
+.loading-screen[data-tight] .ls-bar p {
+  margin-left: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
