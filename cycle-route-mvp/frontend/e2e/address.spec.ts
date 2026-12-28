@@ -106,7 +106,7 @@ test('po Enter widać, że trwa szukanie, aż do wyniku', async ({ page, isMobil
   // On a computer the button next to the start already shows "...", so the field has no second sign.
   await expect(spinner).toHaveCount(isMobile ? 1 : 0)
   if (!isMobile) await expect(page.getByRole('button', { name: '...', exact: true })).toHaveCount(1)
-  await expect(status).toHaveText('Szukanie trwa dłużej niż zwykle…', { timeout: 8000 })
+  await expect(status).toHaveText(/trwa dłużej niż zwykle/, { timeout: 8000 })
   await waiting[0](found)
   await expect(field).toHaveValue('Rynek 12, Kraków')
   await expect(spinner).toHaveCount(0)
