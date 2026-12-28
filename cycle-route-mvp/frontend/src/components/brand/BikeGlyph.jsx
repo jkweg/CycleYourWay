@@ -1,4 +1,4 @@
-// Brand bicycle drawn in a 120×76 box (BIKE_SIZE in lib/routeMotion.js).
+// Brand bicycle drawn in a 120×76 box; its wheels rest on y = 70.
 // Render it inside an <svg> (as a <g>) so it can be moved along a route path.
 
 const REAR_SPOKES = 'M26 31V69M7 50H45M12.6 36.6L39.4 63.4M39.4 36.6L12.6 63.4'

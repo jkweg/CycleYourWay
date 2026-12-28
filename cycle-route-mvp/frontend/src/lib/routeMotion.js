@@ -1,8 +1,5 @@
-// Moves an SVG element along an SVG path and reveals the path behind it.
+// Puts a rider on an SVG path, both wheels on the line.
 // Works in the path's own coordinates, so it stays exact at any scale.
-
-// Brand bike (components/brand/BikeGlyph.jsx) box; its wheels rest on groundY.
-export const BIKE_SIZE = { width: 120, height: 76, groundY: 70 }
 
 export function easeInOutCubic(t) {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
@@ -10,26 +7,20 @@ export function easeInOutCubic(t) {
 
 /**
  * @param {SVGPathElement} path route the rider follows
- * @param {number} progress 0..1
- * @param {{ rider?: SVGGraphicsElement | null, trail?: SVGPathElement | null,
- *   rotate?: boolean, scale?: number, anchor?: [number, number] }} options
- *   trail: a path with pathLength="1000" drawn up to `progress`;
- *   anchor: point of the rider graphic (in its own units) that sits on the path.
+ * @param {number} progress 0..1; at 0 the rear wheel is at the start, at 1 the front wheel is at the end
+ * @param {number} wheelbase distance between the points where the wheels touch the ground
+ * @returns {{ x: number, y: number, angle: number, reached: number }}
+ *   x, y: rear wheel; angle in degrees; reached: part of the path (0..1) behind the front wheel
  */
-export function placeOnPath(path, progress, { rider, trail, rotate = true, scale = 1, anchor = [0, 0] } = {}) {
-  const p = Math.min(1, Math.max(0, progress))
-  if (trail) trail.style.strokeDashoffset = String(1000 * (1 - p))
-  if (!rider) return
+export function rideAlong(path, progress, wheelbase) {
   const length = path.getTotalLength()
-  const at = path.getPointAtLength(length * p)
-  let angle = 0
-  if (rotate) {
-    const ahead = path.getPointAtLength(Math.min(length, length * p + 2))
-    const behind = path.getPointAtLength(Math.max(0, length * p - 2))
-    angle = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI
+  const rearAt = Math.min(1, Math.max(0, progress)) * (length - wheelbase)
+  const rear = path.getPointAtLength(rearAt)
+  const front = path.getPointAtLength(rearAt + wheelbase)
+  return {
+    x: rear.x,
+    y: rear.y,
+    angle: (Math.atan2(front.y - rear.y, front.x - rear.x) * 180) / Math.PI,
+    reached: (rearAt + wheelbase) / length,
   }
-  rider.setAttribute(
-    'transform',
-    `translate(${at.x} ${at.y}) rotate(${angle}) scale(${scale}) translate(${-anchor[0]} ${-anchor[1]})`,
-  )
 }

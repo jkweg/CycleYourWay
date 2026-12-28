@@ -1,0 +1,321 @@
+/* First-visit loading screen (LoadingScreen.jsx). The sky, the clouds and the title have the place
+   and the colours they have in the opening view of the landing page (landing/zjazd.css), so the page
+   shows through without a jump. index.html paints the same sky before the app starts. */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  overflow: hidden;
+  background: linear-gradient(#7ecefd 0, #b9e3f4 16%, #e6f2e4 32%, #fefae0 46%);
+  color: #283618;
+}
+/* The page comes through the same sky. The rules for .intro-screen in index.css lift a curtain. */
+.intro-screen.loading-screen {
+  clip-path: none;
+  transition: opacity 520ms ease-out 180ms;
+}
+.intro-screen--exit.loading-screen {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading-screen img {
+  display: block;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition: opacity 320ms ease-out;
+}
+.loading-screen img.is-loaded {
+  opacity: 1;
+}
+
+.ls-cloud {
+  position: absolute;
+}
+.ls-cloud--left {
+  left: -6vw;
+  top: 38%;
+  width: 34vw;
+  min-width: 260px;
+}
+.ls-cloud--right {
+  right: 2vw;
+  top: 35%;
+  width: 24vw;
+  min-width: 190px;
+}
+
+.ls-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12.4%;
+  text-align: center;
+  transition: opacity 260ms ease-out, transform 420ms cubic-bezier(0.4, 0, 1, 1);
+}
+.ls-title {
+  margin: 0;
+  color: #731414;
+  font: 400 min(12.6vw, 23.5svh)/1.08 Anton, Impact, sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ls-lead {
+  margin: 0.6em 24px 0;
+  font-size: clamp(18px, 1.6vw, 24px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ls-land {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transition: transform 700ms cubic-bezier(0.45, 0, 0.55, 1);
+}
+.ls-scene {
+  position: relative;
+}
+.ls-scene svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ls-stroke {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.ls-ahead {
+  fill: none;
+  stroke: #fffdf1;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 13;
+}
+.ls-trail {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+}
+.ls-rider {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.ls-plant {
+  position: absolute;
+}
+.ls-plant--bush-left {
+  left: -1.5%;
+  bottom: 3%;
+  width: 10.5%;
+}
+.ls-plant--grass-left {
+  left: 8%;
+  bottom: 10%;
+  width: 7%;
+}
+.ls-plant--grass-right {
+  right: 9%;
+  bottom: 11%;
+  width: 7.5%;
+  scale: -1 1;
+}
+.ls-plant--bush-right {
+  right: -1.5%;
+  bottom: 3%;
+  width: 12%;
+  scale: -1 1;
+}
+
+.ls-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: -1px;
+  padding: 4px clamp(20px, 4.4vw, 72px)
+    max(20px, calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + 12px));
+  background: #606c38;
+  color: #fefae0;
+}
+.ls-bar > * {
+  transition: opacity 180ms ease-out;
+}
+.ls-bar button {
+  flex-shrink: 0;
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: 99px;
+  background: #fefae0;
+  color: #731414;
+  font-size: 17px;
+  font-weight: 700;
+  transition: background-color 160ms ease-out, transform 160ms ease-out, opacity 180ms ease-out;
+}
+.ls-bar button:focus-visible {
+  outline: 3px solid #fefae0;
+  outline-offset: 3px;
+}
+.ls-bar button:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .ls-bar button:hover {
+    background: #fffdf1;
+  }
+}
+.ls-bar p {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+}
+.ls-status {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+}
+.ls-percent {
+  flex-shrink: 0;
+  min-width: 2.4em;
+  font: 400 clamp(40px, 4.4vw, 64px)/1.1 Anton, Impact, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.intro-screen--exit .ls-words {
+  opacity: 0;
+  transform: translateY(-18px);
+}
+.intro-screen--exit .ls-land {
+  transform: translateY(40%);
+}
+/* The page has its own buttons in this place. */
+.intro-screen--exit .ls-bar > * {
+  opacity: 0;
+}
+
+/* The same steps as the title of the landing page. */
+@media (max-width: 760px) {
+  .ls-words {
+    top: max(10.8%, 84px);
+  }
+  .ls-title {
+    font-size: min(24.2vw, 14.5svh);
+  }
+  .ls-title span {
+    display: block;
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .ls-words {
+    top: 78px;
+  }
+  .ls-title {
+    font-size: min(20vw, 11.5svh);
+  }
+}
+@media (max-width: 359px) {
+  .ls-status {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 3/4) {
+  /* Below the words, not behind them. */
+  .ls-cloud--left {
+    top: 50%;
+  }
+  .ls-cloud--right {
+    top: 44%;
+  }
+}
+.ls-scene--upright .ls-plant--bush-left {
+  left: -7%;
+  bottom: 3%;
+  width: 27%;
+}
+.ls-scene--upright .ls-plant--grass-left {
+  left: 17%;
+  bottom: 9%;
+  width: 17%;
+}
+.ls-scene--upright .ls-plant--grass-right {
+  right: 18%;
+  bottom: 10%;
+  width: 16%;
+}
+.ls-scene--upright .ls-plant--bush-right {
+  right: -8%;
+  bottom: 3%;
+  width: 30%;
+}
+@media (max-height: 480px) and (min-width: 761px) {
+  .ls-words {
+    top: 9%;
+  }
+  .ls-title {
+    font-size: 21svh;
+  }
+}
+@media (min-aspect-ratio: 5/2) {
+  .ls-lead {
+    display: none;
+  }
+}
+
+/* Text enlarged so much that the usual layout has no room for it (useFittingScene). */
+.loading-screen[data-tight] .ls-words {
+  top: max(16px, var(--safe-area-inset-top, env(safe-area-inset-top)));
+  padding: 0 16px;
+}
+.loading-screen[data-tight] .ls-title {
+  white-space: normal;
+}
+.loading-screen[data-tight] .ls-lead {
+  display: block;
+  margin: 0.3em 0 0;
+  line-height: 1.2;
+}
+.loading-screen[data-tight] .ls-bar {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding-inline: 12px;
+}
+.loading-screen[data-tight] .ls-bar button {
+  padding-inline: 16px;
+}
+.loading-screen[data-tight] .ls-status {
+  display: none;
+}
+.loading-screen[data-tight] .ls-bar p {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-screen.loading-screen {
+    transition: opacity 300ms ease;
+  }
+  .loading-screen img,
+  .ls-words,
+  .ls-land,
+  .ls-bar > * {
+    transition: none;
+  }
+  .intro-screen--exit .ls-words,
+  .intro-screen--exit .ls-bar > * {
+    opacity: 1;
+  }
+  .intro-screen--exit .ls-words,
+  .intro-screen--exit .ls-land {
+    transform: none;
+  }
+}

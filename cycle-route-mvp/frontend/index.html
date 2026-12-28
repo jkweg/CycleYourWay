@@ -53,12 +53,15 @@
       .cyw-native-start body {
         background: #283618;
       }
-      /* Before JS: dark intro background on a first visit, plain vanilla later
-         (matches LoadingScreen / TopRouteBar, see src/lib/intro.ts). */
+      /* Before JS: the sky of the loading screen on a first visit, plain vanilla later, dark in the
+         Android app (matches LoadingScreen, TopRouteBar and NativeIntro, see src/lib/intro.ts). */
       #boot-splash {
         position: fixed;
         inset: 0;
         z-index: 9999;
+        background: linear-gradient(#7ecefd 0, #b9e3f4 16%, #e6f2e4 32%, #fefae0 46%);
+      }
+      .cyw-native-start #boot-splash {
         background: #283618;
       }
       .cyw-returning #boot-splash {
