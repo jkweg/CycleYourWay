@@ -138,3 +138,166 @@ test('po wyczyszczeniu trasy kafelki sięgają dołu mapy', async ({ page, isMob
     return area.bottom - Math.max(...tiles)
   })).toBeLessThanOrEqual(0)
 })
+
+/** Przeciąga mapę myszą w pionie, bez rozpędu. */
+async function dragMap(page: Page, by: number) {
+  const area = (await map(page).boundingBox())!
+  const x = area.x + area.width / 2 - 100
+  await page.mouse.move(x, area.y + 200)
+  await page.mouse.down()
+  await page.mouse.move(x, area.y + 200 + by, { steps: 5 })
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+}
+
+test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'panel nad mapą jest tylko na telefonie')
+  await openSharedRoute(page)
+  // Bez wcześniejszego ruchu trasa dopasowuje się do miejsca nad panelem.
+  await expect.poll(() => hiddenPixels(page, true)).toBe(0)
+  const middle = async () => { const box = (await line(page).boundingBox())!; return box.y + box.height / 2 }
+  const above = await middle()
+  await page.getByRole('button', { name: 'Zwiń panel' }).click()
+  await expect.poll(middle).toBeGreaterThan(above + 50)
+  await page.getByRole('button', { name: /^Pokaż panel/ }).click()
+  await expect.poll(() => hiddenPixels(page, true)).toBe(0)
+  await expect.poll(middle).toBeCloseTo(above, 0)
+
+  await dragMap(page, 140)
+  const moved = await line(page).boundingBox()
+  await page.getByRole('button', { name: 'Zwiń panel' }).click()
+  await page.waitForTimeout(700)
+  expect(await line(page).boundingBox()).toEqual(moved)
+  await page.getByRole('button', { name: /^Pokaż panel/ }).click()
+  await page.waitForTimeout(700)
+  expect(await line(page).boundingBox()).toEqual(moved)
+})
+
+// Na tyle długa, że dopasowanie z widoku całej Polski jest animowane.
+const long = {
+  ...shared,
+  geojson: {
+    ...shared.geojson,
+    features: [{ ...shared.geojson.features[0], geometry: { type: 'LineString', coordinates: [[19.4, 50.3], [19.9, 49.4]] } }],
+  },
+}
+
+for (const moment of ['czekania na', 'animacji'] as const) {
+  for (const input of ['klawiszem', 'przeciągnięciem'] as const) {
+    test(`ruch mapy ${input} podczas ${moment} pierwszego dopasowania zostaje`, async ({ page, isMobile }) => {
+      test.skip(isMobile, 'klawiatura i mysz są na komputerze')
+      // Ruch wykonuje sama strona, bo na trafienie w dopasowanie jest ok. 0,3 s.
+      await page.addInitScript(({ animated, key }) => {
+                const act = (area: HTMLElement) => {
+          Object.assign(window, { moved: true })
+          if (key) {
+            area.focus({ preventScroll: true })
+            area.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true }))
+            return
+          }
+          const box = area.getBoundingClientRect()
+          const send = (type: string, y: number) => area.dispatchEvent(
+            new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, {
+              bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: box.x + 200, clientY: box.y + 200 + y,
+            }))
+          send('pointerdown', 0)
+          send('mousedown', 0)
+          ;[20, 40, 60, 80].forEach((y, i) => setTimeout(() => send('mousemove', y), 10 * i + 10))
+          setTimeout(() => { send('pointerup', 80); send('mouseup', 80) }, 200)
+        }
+        const observer = new MutationObserver(() => {
+          const area = document.querySelector<HTMLElement>('.leaflet-container')
+          if (!area?.querySelector('.leaflet-overlay-pane path')) return
+          if (animated && !area.querySelector('.leaflet-zoom-anim')) return
+          observer.disconnect()
+          setTimeout(() => act(area), animated ? 60 : 10)
+        })
+        observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+      }, { animated: moment === 'animacji', key: input === 'klawiszem' })
+      await page.route('https://supabase.invalid/rest/v1/rpc/get_shared_route*', async route => {
+        await map(page).waitFor()
+        await route.fulfill({ json: [long] })
+      })
+      await page.goto('/?share=11111111-1111-4111-8111-111111111111')
+      await page.waitForFunction(() => 'moved' in window)
+      await page.waitForTimeout(900)
+      const [route, area] = [(await line(page).boundingBox())!, (await map(page).boundingBox())!]
+      if (moment === 'czekania na') {
+        // Użytkownik był pierwszy: zostaje widok całej Polski z małą trasą.
+        expect(route.height).toBeLessThan(100)
+      } else {
+        // Dopasowana trasa stoi na środku mapy, a ruch liczy się od tego miejsca.
+        expect(route.height).toBeGreaterThan(300)
+        const offset = route.y + route.height / 2 - area.y - area.height / 2
+        expect(Math.abs(offset - (input === 'klawiszem' ? -80 : 80))).toBeLessThan(3)
+      }
+    })
+  }
+}
+
+test('dołączone warianty nie cofają ruchu mapy, a wybrany wariant i nowa trasa są całe', async ({ page, isMobile }) => {
+  const feature = (coordinates: number[][], distance: number) => ({
+    type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { summary: { distance, duration: 300 } },
+  })
+  const primary = feature([[start.lng, start.lat, 820], [end.lng, end.lat, 860]], 1121)
+  const other = feature([[start.lng, start.lat, 820], [start.lng + 0.02, start.lat - 0.004, 830], [end.lng, end.lat, 860]], 3300)
+  let release = () => {}
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('https://api.invalid/api/route', async route => {
+    const alternatives = route.request().postDataJSON().includeAlternatives
+    if (alternatives) await held
+    await route.fulfill({ json: { type: 'FeatureCollection', features: alternatives ? [primary, other] : [primary] } })
+  })
+  await page.goto('/')
+  await page.locator('header').getByRole('button', { name: 'Zaplanuj trasę' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Pomiń' }).click()
+  if (isMobile) await page.getByRole('button', { name: /^Z A do B/ }).click()
+  for (const [field, name] of [
+    [isMobile ? 'Skąd startujesz?' : 'Adres lub miejsce startu', 'Zakopane'],
+    [isMobile ? 'Dokąd jedziesz?' : 'Adres lub miejsce docelowe', 'Krupówki'],
+  ]) {
+    await page.getByPlaceholder(field).fill(name)
+    await page.getByRole('option', { name }).click()
+  }
+  await page.getByRole('button', { name: 'Wyznacz trasę', exact: true }).click()
+  await expect(line(page)).toHaveCount(1)
+  await expect.poll(async () => (await line(page).boundingBox())!.height).toBeGreaterThan(100)
+  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  await expect.poll(() => hiddenPixels(page, isMobile)).toBe(0)
+  await page.waitForTimeout(400)
+
+  await dragMap(page, 140)
+  const chosen = page.locator('.leaflet-overlay-pane path[stroke="#ee5a36"]')
+  const middle = async () => {
+    const [route, area] = [(await chosen.boundingBox())!, (await map(page).boundingBox())!]
+    return { height: Math.round(route.height), y: Math.round(route.y + route.height / 2 - area.y - area.height / 2) }
+  }
+  const moved = await middle()
+  release()
+  await expect(line(page)).toHaveCount(2)
+  await page.waitForTimeout(700)
+  expect(await middle()).toEqual(moved)
+
+  const variant = isMobile
+    ? page.getByRole('radio', { name: /^3,3 km/ })
+    : page.getByRole('button', { name: /^Trasa 2/ })
+  const expectWhole = async (minWidth: number) => {
+    await page.waitForTimeout(700)
+    const [route, area] = [(await chosen.boundingBox())!, (await map(page).boundingBox())!]
+    const panel = isMobile ? (await page.getByRole('button', { name: 'Zwiń panel' }).boundingBox())!.y : Infinity
+    expect(route.width).toBeGreaterThan(minWidth)
+    expect(route.y).toBeGreaterThanOrEqual(area.y)
+    expect(route.y + route.height).toBeLessThanOrEqual(Math.min(area.y + area.height, panel))
+    expect(route.x).toBeGreaterThanOrEqual(area.x)
+    expect(route.x + route.width).toBeLessThanOrEqual(area.x + area.width)
+  }
+  await variant.click()
+  await expectWhole(100)
+
+  // Ta sama trasa wyznaczona jeszcze raz to nowa prośba, więc znowu widać ją całą.
+  await dragMap(page, 250)
+  if (isMobile) await page.getByRole('button', { name: 'Wstecz' }).click()
+  await page.getByRole('button', { name: 'Wyznacz trasę', exact: true }).click()
+  await expect(line(page)).toHaveCount(2)
+  await expectWhole(10)
+})
