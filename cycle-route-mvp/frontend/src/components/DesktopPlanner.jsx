@@ -9,6 +9,9 @@ import MapRouteDetailsBar from './MapRouteDetailsBar'
 import LoopDistanceControl from './LoopDistanceControl'
 import RoutePreferencesPanel from './RoutePreferencesPanel'
 import CollapsibleSection from './CollapsibleSection'
+import { Notice } from './ui/controls'
+import { SERVER_START_MESSAGE } from '../lib/userMessages'
+import { useWaitedFor } from '../lib/useWaitedFor'
 import { CornerBushes, GoCircle, HeaderArt } from './ui/ornaments'
 
 const PlannerMap = lazy(() => import('../PlannerMap'))
@@ -30,6 +33,7 @@ export default function DesktopPlanner({
   openSavedPanel,
   plannerPanel,
   saveSuccessMessage,
+  savingMessage,
   handleLoadSavedRoute,
   handleRideSavedRoute,
   handleOpenSavedRouteOnPhone,
@@ -50,6 +54,7 @@ export default function DesktopPlanner({
   endPoint,
   endInput,
   isSearchingEnd,
+  searchingViaId,
   viaStops,
   routeExtrasOpen,
   setRouteExtrasOpen,
@@ -72,7 +77,7 @@ export default function DesktopPlanner({
   handleLoopSubmit,
   routeAlternatives,
   selectedRouteIndex,
-  setSelectedRouteIndex,
+  handleSelectVariant,
   routeStats,
   handleStartRide,
   moreActionsOpen,
@@ -83,6 +88,7 @@ export default function DesktopPlanner({
   handleExportToGpx,
   handleExportToGoogleMaps,
   error,
+  canRetryRoute,
   handleMapClick,
   lockedPoint,
   userLocation,
@@ -97,6 +103,10 @@ export default function DesktopPlanner({
   selectedRouteSteepness,
   asphaltSharePercent,
 }) {
+  const isSearching = isSearchingStart || isSearchingEnd || Boolean(searchingViaId)
+  const isSlow = useWaitedFor(isLoadingRoute || isSearching, 8000, isLoadingRoute ? 'route' : 'address')
+  const isLoop = routeMode === 'Loop'
+
   // The bushes load only after the map, so they never slow it down.
   const [mapReady, setMapReady] = useState(false)
   const handleMapReady = useCallback(() => setMapReady(true), [])
@@ -194,9 +204,9 @@ export default function DesktopPlanner({
 
           <div className="md:hidden">{accountBar}</div>
 
-          {saveSuccessMessage && (
-            <p className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
-              {saveSuccessMessage}
+          {(savingMessage || saveSuccessMessage) && (
+            <p role="status" className="relative mt-3 rounded-2xl bg-cream/90 px-3.5 py-2 text-[13px] font-semibold leading-snug text-ink">
+              {savingMessage || saveSuccessMessage}
             </p>
           )}
         </div>
@@ -362,9 +372,10 @@ export default function DesktopPlanner({
                         <button
                           type="button"
                           onClick={() => geocodeAddress('via', stop.id)}
-                          className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla"
+                          disabled={searchingViaId === stop.id}
+                          className="soft-button shrink-0 rounded-full bg-ink px-[18px] py-3 text-sm font-bold text-vanilla disabled:opacity-60"
                         >
-                          Szukaj
+                          {searchingViaId === stop.id ? '...' : 'Szukaj'}
                         </button>
                       </div>
                     </div>
@@ -508,7 +519,7 @@ export default function DesktopPlanner({
               <RouteAlternativesCompare
                 alternatives={routeAlternatives}
                 selectedIndex={selectedRouteIndex}
-                onSelect={setSelectedRouteIndex}
+                onSelect={handleSelectVariant}
               />
             )}
 
@@ -533,7 +544,7 @@ export default function DesktopPlanner({
                   <button
                     type="button"
                     onClick={handleSaveRouteClick}
-                    disabled={isSavingRoute}
+                    disabled={isSavingRoute || isLoadingRoute}
                     className="tap w-full press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-4 py-2.5 text-sm font-semibold text-[#283618] disabled:opacity-60"
                   >
                     {isSavingRoute
@@ -546,7 +557,8 @@ export default function DesktopPlanner({
                     <button
                       type="button"
                       onClick={handleOpenOnPhone}
-                      className="tap press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-3 py-2.5 text-sm font-semibold text-[#283618]"
+                      disabled={isSavingRoute || isLoadingRoute}
+                      className="tap press rounded-full border-[1.5px] border-ink/25 bg-cream hover:border-ink/60 px-3 py-2.5 text-sm font-semibold text-[#283618] disabled:opacity-60"
                     >
                       Na telefon
                     </button>
@@ -574,9 +586,12 @@ export default function DesktopPlanner({
 
         {plannerPanel === 'plan' && (
         <div className="shrink-0 px-4 pb-3 pt-0 md:px-6 md:pb-4">
-          {(isLoadingRoute || error || (!startPoint && !endPoint)) && (
+          {(isLoadingRoute || isSlow || error || (!startPoint && !endPoint)) && (
             <div className="px-0.5 text-sm text-stone-600">
-              {isLoadingRoute && <p className="font-medium text-[#283618]">Wyznaczanie trasy…</p>}
+              {isLoadingRoute && (
+                <p className="font-medium text-[#283618]">{isLoop ? 'Wyznaczanie pętli…' : 'Wyznaczanie trasy…'}</p>
+              )}
+              {isSlow && <Notice className="mt-2">{SERVER_START_MESSAGE}</Notice>}
               {!isLoadingRoute && !startPoint && routeMode === 'AtoB' && (
                 <p>Uzupełnij skąd i dokąd — albo zaznacz na mapie.</p>
               )}
@@ -586,7 +601,15 @@ export default function DesktopPlanner({
               {!isLoadingRoute && routeMode === 'Loop' && !startPoint && (
                 <p>Ustaw start pętli i dystans.</p>
               )}
-              {error && <p className="mt-1 font-medium text-rose-700">{error}</p>}
+              {error && (
+                <Notice
+                  tone="error"
+                  className="mt-2"
+                  onRetry={canRetryRoute ? (isLoop ? handleLoopSubmit : handleRouteSubmit) : undefined}
+                >
+                  {error}
+                </Notice>
+              )}
             </div>
           )}
           {!isLoadingRoute && !error && startPoint && endPoint && routeMode === 'AtoB' && (
@@ -599,9 +622,7 @@ export default function DesktopPlanner({
         )}
         {(plannerPanel === 'saved' || plannerPanel === 'savedDetail') && error && (
           <div className="shrink-0 p-6 pt-0">
-            <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
-              {error}
-            </p>
+            <Notice tone="error">{error}</Notice>
           </div>
         )}
       </aside>

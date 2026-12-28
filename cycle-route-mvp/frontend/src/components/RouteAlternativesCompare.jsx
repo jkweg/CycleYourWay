@@ -31,6 +31,7 @@ function RouteAlternativesCompare({ alternatives, selectedIndex, onSelect }) {
             <button
               key={option.index}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelect(option.index)}
               className={`w-full rounded-2xl border-2 px-3.5 py-2.5 text-left transition ${
                 isSelected

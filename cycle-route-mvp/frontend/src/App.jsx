@@ -36,10 +36,13 @@ import {
   summarizeRouteSteepness,
   summarizeRouteSurfaces,
 } from './lib/routeStats'
-import { createViaStop, isMissingColumnError, polishSaveError, routeCenter } from './lib/plannerHelpers'
+import { createViaStop, isMissingColumnError, routeCenter } from './lib/plannerHelpers'
+import { getSignedInUser, insertSavedRoute, RouteChangedError, updateSavedRoute } from './lib/routeSave'
 import { pushAddressHistory } from './lib/addressHistory'
 import { isUuid } from './lib/shareLinks'
-import { isNetworkError, toUserMessage } from './lib/userMessages'
+import { isNetworkError, ROUTE_TIMEOUT_MESSAGE, toUserMessage } from './lib/userMessages'
+import { useWaitedFor } from './lib/useWaitedFor'
+import { ADDRESS_TIMEOUT_MS, LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MS, withTimeout } from './lib/withTimeout'
 import {
   ROUTE_NAME_MAX,
   buildSavedRouteGeoJson,
@@ -82,8 +85,13 @@ function App() {
   const plannerSectionRef = useRef(null)
   const routeAbortRef = useRef(null)
   const loopAbortRef = useRef(null)
-  const routeRequestIdRef = useRef(0)
-  const loopRequestIdRef = useRef(0)
+  // Moves on with every change of the plan, so an answer meant for an older one is ignored.
+  const planVersionRef = useRef(0)
+  const routeRequestCountRef = useRef(0)
+  // Id and details of saves that were not confirmed yet, by the route they belong to. Repeating
+  // one must reuse them, or a save whose answer got lost would leave a second copy.
+  const unconfirmedSavesRef = useRef(new WeakMap())
+  const latestPointsRef = useRef({})
   const [routeMode, setRouteMode] = useState('AtoB')
   const [plannerPanel, setPlannerPanel] = useState('plan')
   const [startPoint, setStartPoint] = useState(null)
@@ -103,6 +111,7 @@ function App() {
   })
   const [isSearchingStart, setIsSearchingStart] = useState(false)
   const [isSearchingEnd, setIsSearchingEnd] = useState(false)
+  const [searchingViaId, setSearchingViaId] = useState(null)
   const [isLocating, setIsLocating] = useState(false)
   const [avoidMainRoads, setAvoidMainRoads] = useState(false)
   const [rideStyle, setRideStyle] = useState(DEFAULT_RIDE_STYLE)
@@ -116,6 +125,9 @@ function App() {
   const [isLoadingRoute, setIsLoadingRoute] = useState(false)
   const [isPreparingRide, setIsPreparingRide] = useState(false)
   const [error, setError] = useState('')
+  // The error shown now came from routing, so the planner can offer to repeat it.
+  const [routeError, setRouteError] = useState('')
+  const canRetryRoute = Boolean(error) && routeError === error
   // Android: a failed Google sign-in comes back asynchronously from the system browser;
   // surface each new failure in the planner's error banner.
   const [shownOauthError, setShownOauthError] = useState('')
@@ -134,8 +146,10 @@ function App() {
   const [showSaveRouteModal, setShowSaveRouteModal] = useState(false)
   const [showGoogleMapsExportNotice, setShowGoogleMapsExportNotice] = useState(false)
   const [savedRoutesRefreshKey, setSavedRoutesRefreshKey] = useState(0)
-  const [loadedSavedRouteId, setLoadedSavedRouteId] = useState(null)
-  const [loadedSavedRouteName, setLoadedSavedRouteName] = useState('')
+  // Id, name, tags and favourite mark of the saved route on screen; a shared one has no id.
+  const [loadedSavedRoute, setLoadedSavedRoute] = useState(null)
+  const loadedSavedRouteId = loadedSavedRoute?.id ?? null
+  const loadedSavedRouteName = loadedSavedRoute?.name || ''
   const [showOpenOnPhone, setShowOpenOnPhone] = useState(false)
   const [openOnPhoneTarget, setOpenOnPhoneTarget] = useState(null)
   const [rideRoute, setRideRoute] = useState(null)
@@ -149,8 +163,17 @@ function App() {
     if (typeof window === 'undefined') return null
     return new URLSearchParams(window.location.search).get('share')
   })
+  // Why a shared route did not open: see the texts in SharedRouteWindow.
+  const [shareProblem, setShareProblem] = useState(null)
+  const [shareAttempt, setShareAttempt] = useState(0)
+  const isShareSlow = useWaitedFor(Boolean(pendingShareId) && !shareProblem, 3000, shareAttempt)
   const [routeDisplayKey, setRouteDisplayKey] = useState(0)
-  const [isSavingRoute, setIsSavingRoute] = useState(false)
+  // One save at a time: only the end of a save clears this, no matter what the plan is by then.
+  const [savingRoute, setSavingRoute] = useState(null)
+  const isSavingRoute = savingRoute !== null
+  const savingMessage = isSavingRoute && !showSaveRouteModal
+    ? `Zapisuję trasę „${savingRoute.name}”… Następną zapiszesz, gdy ten zapis się skończy.`
+    : ''
   const [saveSuccessMessage, setSaveSuccessMessage] = useState('')
   const [view, setView] = useState(() => (OPENS_IN_PLANNER ? 'planner' : 'landing'))
   // Mobile shell bottom sheet: home → plan → result → details, or saved.
@@ -338,20 +361,35 @@ function App() {
     [selectedFeature],
   )
 
+  const startNewPlan = () => {
+    planVersionRef.current += 1
+    routeAbortRef.current?.abort()
+    loopAbortRef.current?.abort()
+    setIsLoadingRoute(false)
+    return planVersionRef.current
+  }
+
   const clearPlannedRoute = () => {
+    startNewPlan()
     setRouteGeoJson(null)
     setSelectedRouteIndex(0)
-    setLoadedSavedRouteId(null)
-    setLoadedSavedRouteName('')
+    setLoadedSavedRoute(null)
     bumpRouteDisplay()
   }
 
+  // Another variant is another plan. While a new route is being calculated the plan has already
+  // moved on, and starting over would cancel that calculation.
+  const handleSelectVariant = (index) => {
+    if (index === selectedRouteIndex) return
+    if (!isLoadingRoute) startNewPlan()
+    setSelectedRouteIndex(index)
+  }
+
   const requestRoute = async (waypoints) => {
-    routeAbortRef.current?.abort()
-    loopAbortRef.current?.abort()
+    const planVersion = startNewPlan()
+    routeRequestCountRef.current += 1
     const controller = new AbortController()
     routeAbortRef.current = controller
-    const requestId = ++routeRequestIdRef.current
 
     setIsLoadingRoute(true)
     setError('')
@@ -384,11 +422,10 @@ function App() {
 
     try {
       // Fast-first: show a single route ASAP.
-      const primary = await fetchRoute(false)
-      if (requestId !== routeRequestIdRef.current) return
+      const primary = await withTimeout(fetchRoute(false), ROUTE_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
+      if (planVersion !== planVersionRef.current) return
 
-      setLoadedSavedRouteId(null)
-      setLoadedSavedRouteName('')
+      setLoadedSavedRoute(null)
       setRouteGeoJson(primary)
       setSelectedRouteIndex(0)
       bumpRouteDisplay()
@@ -404,7 +441,7 @@ function App() {
 
       try {
         const withAlternatives = await fetchRoute(true)
-        if (requestId !== routeRequestIdRef.current) return
+        if (planVersion !== planVersionRef.current) return
         if ((withAlternatives?.features?.length || 0) > 1) {
           setRouteGeoJson(withAlternatives)
           setSelectedRouteIndex(0)
@@ -418,13 +455,15 @@ function App() {
       }
     } catch (requestError) {
       if (requestError?.name === 'AbortError') return
-      if (requestId !== routeRequestIdRef.current) return
+      if (planVersion !== planVersionRef.current) return
+      controller.abort()
       setRouteGeoJson(null)
       setSelectedRouteIndex(0)
-      setLoadedSavedRouteId(null)
-      setLoadedSavedRouteName('')
+      setLoadedSavedRoute(null)
       bumpRouteDisplay()
-      setError(toUserMessage(requestError, 'Nie udało się wyznaczyć trasy.'))
+      const message = toUserMessage(requestError, 'Nie udało się wyznaczyć trasy.')
+      setError(message)
+      setRouteError(message)
       setIsLoadingRoute(false)
       trackEvent('route_fail', { mode: 'AtoB', message: requestError.message })
       captureException(requestError, { where: 'requestRoute' })
@@ -454,14 +493,16 @@ function App() {
 
   const applyPointLabel = async (type, point, viaId = null) => {
     const label = await reverseGeocodePoint(point)
+    // The point may have been moved or replaced while its name was on the way.
+    const rename = (input) => (input === mapSelectionLabel(point) ? label : input)
     if (type === 'start') {
-      setStartInput(label)
+      setStartInput(rename)
     } else if (type === 'end') {
-      setEndInput(label)
+      setEndInput(rename)
     } else if (type === 'via' && viaId) {
       setViaStops((current) =>
         current.map((stop) =>
-          stop.id === viaId ? { ...stop, input: label } : stop,
+          stop.id === viaId ? { ...stop, input: rename(stop.input) } : stop,
         ),
       )
     }
@@ -487,12 +528,8 @@ function App() {
       setEndInput('')
       setViaStops([])
     }
-    setRouteGeoJson(null)
-    setSelectedRouteIndex(0)
     setLockedPoint(null)
-    setLoadedSavedRouteId(null)
-    setLoadedSavedRouteName('')
-    bumpRouteDisplay()
+    clearPlannedRoute()
     setError('')
   }
 
@@ -503,11 +540,7 @@ function App() {
     setEndInput('')
     setViaStops([])
     setLockedPoint(null)
-    setRouteGeoJson(null)
-    setSelectedRouteIndex(0)
-    setLoadedSavedRouteId(null)
-    setLoadedSavedRouteName('')
-    bumpRouteDisplay()
+    clearPlannedRoute()
     setSaveSuccessMessage('')
     setError('')
     setPlannerPanel('plan')
@@ -599,7 +632,31 @@ function App() {
     setPendingLocationAction('locate')
   }
 
+  useEffect(() => {
+    latestPointsRef.current = {
+      start: { input: startInput, point: startPoint },
+      end: { input: endInput, point: endPoint },
+      ...Object.fromEntries(viaStops.map((stop) => [stop.id, stop])),
+    }
+  })
+
+  // Tells later whether a point is still the one a question was asked about: not edited,
+  // not replaced, and not used for a route in the meantime.
+  const watchPoint = (id) => {
+    const asked = latestPointsRef.current[id]
+    const requestCount = routeRequestCountRef.current
+    return () => {
+      const current = latestPointsRef.current[id]
+      return (
+        requestCount === routeRequestCountRef.current &&
+        current?.input === asked?.input &&
+        current?.point === asked?.point
+      )
+    }
+  }
+
   const applyMyLocation = async () => {
+    const isStillAsked = watchPoint('start')
     setIsLocating(true)
     setError('')
     try {
@@ -608,20 +665,17 @@ function App() {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
       }
+      setUserLocation(point)
+      if (!isStillAsked()) return
       setStartPoint(point)
       setStartInput('Moja lokalizacja')
       setLockedPoint(point)
-      setUserLocation(point)
       if (routeMode === 'AtoB') {
         setEndPoint(null)
         setEndInput('')
         setViaStops([])
       }
-      setRouteGeoJson(null)
-      setSelectedRouteIndex(0)
-      setLoadedSavedRouteId(null)
-      setLoadedSavedRouteName('')
-      bumpRouteDisplay()
+      clearPlannedRoute()
     } catch (geoError) {
       const message =
         geoError?.code === 1
@@ -651,19 +705,24 @@ function App() {
       return
     }
 
+    const isStillAsked = watchPoint(viaId || type)
     if (type === 'start') setIsSearchingStart(true)
     else if (type === 'end') setIsSearchingEnd(true)
+    else setSearchingViaId(viaId)
     setError('')
+    setRouteError('')
 
     try {
-      const response = await fetchApi(
-        `${API_BASE}/api/geocode?address=${encodeURIComponent(address)}&limit=1`,
-      )
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data?.error || 'Geocode request failed.')
+      const search = async () => {
+        const response = await fetchApi(
+          `${API_BASE}/api/geocode?address=${encodeURIComponent(address)}&limit=1`,
+        )
+        const body = await response.json()
+        if (!response.ok) throw new Error(body?.error || 'Geocode request failed.')
+        return body
       }
+      const data = await withTimeout(search(), ADDRESS_TIMEOUT_MS)
+      if (!isStillAsked()) return
 
       const firstResult = data?.results?.[0]
       if (!firstResult) {
@@ -672,10 +731,12 @@ function App() {
 
       applyGeocodeResult(type, firstResult, viaId)
     } catch (requestError) {
+      if (!isStillAsked()) return
       setError(toUserMessage(requestError, 'Nie udało się znaleźć adresu.'))
     } finally {
       if (type === 'start') setIsSearchingStart(false)
       else if (type === 'end') setIsSearchingEnd(false)
+      else setSearchingViaId(null)
     }
   }
 
@@ -739,34 +800,34 @@ function App() {
       return
     }
 
-    loopAbortRef.current?.abort()
-    routeAbortRef.current?.abort()
+    const planVersion = startNewPlan()
+    routeRequestCountRef.current += 1
     const controller = new AbortController()
     loopAbortRef.current = controller
-    const requestId = ++loopRequestIdRef.current
 
     setIsLoadingRoute(true)
     setError('')
 
     try {
-      const response = await fetchApi(`${API_BASE}/api/loop`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          start: startPoint,
-          distance: loopDistanceKm,
-          ...routePreferencePayload,
-        }),
-        signal: controller.signal,
-      })
-
-      const data = await response.json()
-      if (!response.ok) {
-        throw new Error(data?.error || 'Loop generation request failed.')
+      const fetchLoop = async () => {
+        const response = await fetchApi(`${API_BASE}/api/loop`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start: startPoint,
+            distance: loopDistanceKm,
+            ...routePreferencePayload,
+          }),
+          signal: controller.signal,
+        })
+        const body = await response.json()
+        if (!response.ok) throw new Error(body?.error || 'Loop generation request failed.')
+        return body
       }
-      if (requestId !== loopRequestIdRef.current) return
+      const data = await withTimeout(fetchLoop(), LOOP_TIMEOUT_MS, ROUTE_TIMEOUT_MESSAGE)
+      if (planVersion !== planVersionRef.current) return
 
-      setLoadedSavedRouteId(null)
+      setLoadedSavedRoute(null)
       setRouteGeoJson(data)
       setSelectedRouteIndex(0)
       bumpRouteDisplay()
@@ -774,16 +835,19 @@ function App() {
       trackEvent('plan_complete', { mode: 'Loop' })
     } catch (requestError) {
       if (requestError?.name === 'AbortError') return
-      if (requestId !== loopRequestIdRef.current) return
+      if (planVersion !== planVersionRef.current) return
+      controller.abort()
       setRouteGeoJson(null)
       setSelectedRouteIndex(0)
-      setLoadedSavedRouteId(null)
+      setLoadedSavedRoute(null)
       bumpRouteDisplay()
-      setError(toUserMessage(requestError, 'Nie udało się wyznaczyć pętli.'))
+      const message = toUserMessage(requestError, 'Nie udało się wyznaczyć pętli.')
+      setError(message)
+      setRouteError(message)
       trackEvent('route_fail', { mode: 'Loop', message: requestError.message })
       captureException(requestError, { where: 'handleLoopSubmit' })
     } finally {
-      if (requestId === loopRequestIdRef.current) {
+      if (planVersion === planVersionRef.current) {
         setIsLoadingRoute(false)
       }
     }
@@ -830,25 +894,42 @@ function App() {
     setShowSaveRouteModal(true)
   }
 
-  const handleSaveRouteConfirm = async (routeDraft, saveMode = 'insert') => {
-    setIsSavingRoute(true)
-    setError('')
-    setSaveSuccessMessage('')
+  // The save to repeat for this route, or a new one.
+  const getUnconfirmedSave = (userId, feature) => {
+    let save = unconfirmedSavesRef.current.get(feature)
+    if (save?.userId !== userId) {
+      save = { userId, id: createRideSessionId() }
+      unconfirmedSavesRef.current.set(feature, save)
+    }
+    return save
+  }
 
+  const insertRoute = async (save, feature, payload) => {
+    try {
+      const saved = await insertSavedRoute(save.id, save.userId, payload)
+      unconfirmedSavesRef.current.delete(feature)
+      return saved
+    } catch (insertError) {
+      // The first attempt did arrive and was changed elsewhere since. The next save is a new route.
+      if (insertError instanceof RouteChangedError) unconfirmedSavesRef.current.delete(feature)
+      throw insertError
+    }
+  }
+
+  const handleSaveRouteConfirm = async (routeDraft, saveMode = 'insert') => {
+    if (isSavingRoute) return
     const draft =
       typeof routeDraft === 'string'
         ? { name: routeDraft, tags: [], isFavorite: false }
         : routeDraft || { name: '', tags: [], isFavorite: false }
 
-    try {
-      const {
-        data: { user: authUser },
-        error: userError,
-      } = await supabase.auth.getUser()
+    const planVersion = planVersionRef.current
+    setSavingRoute({ name: draft.name })
+    setError('')
+    setSaveSuccessMessage('')
 
-      if (userError || !authUser) {
-        throw new Error('Sesja wygasła. Zaloguj się ponownie.')
-      }
+    try {
+      const authUser = await getSignedInUser()
 
       const features = Array.isArray(routeGeoJson?.features)
         ? [...routeGeoJson.features]
@@ -897,62 +978,43 @@ function App() {
       const shouldUpdate =
         saveMode === 'update' && Boolean(loadedSavedRouteId)
 
+      let saved
       if (shouldUpdate) {
-        const { data: updated, error: saveError } = await supabase
-          .from('saved_routes')
-          .update(payload)
-          .eq('id', loadedSavedRouteId)
-          .eq('user_id', authUser.id)
-          .select('id')
-          .maybeSingle()
-
-        if (saveError) {
-          throw new Error(polishSaveError(saveError.message))
-        }
-        if (!updated?.id) {
-          throw new Error(
-            'Nie zaktualizowano trasy w bazie (brak uprawnień UPDATE albo rekord nie istnieje).',
-          )
-        }
-
-        setLoadedSavedRouteId(updated.id)
-        setLoadedSavedRouteName(payload.name)
-        setRouteGeoJson(geojsonToSave)
-        setSelectedRouteIndex(0)
-        setSaveSuccessMessage(`Zaktualizowano trasę „${payload.name}”.`)
+        saved = await updateSavedRoute(loadedSavedRouteId, authUser.id, payload, loadedSavedRoute.saveId)
       } else {
-        const { data: inserted, error: saveError } = await supabase
-          .from('saved_routes')
-          .insert({
-            user_id: authUser.id,
-            ...payload,
-          })
-          .select('id')
-          .maybeSingle()
-
-        if (saveError) {
-          throw new Error(polishSaveError(saveError.message))
-        }
-        if (!inserted?.id) {
-          throw new Error(
-            'Zapis nie zwrócił ID trasy — sprawdź polityki INSERT/SELECT w supabase/schema.sql i czy jesteś zalogowany.',
-          )
-        }
-
-        setLoadedSavedRouteId(inserted.id)
-        setLoadedSavedRouteName(payload.name)
-        setRouteGeoJson(geojsonToSave)
-        setSelectedRouteIndex(0)
-        setSaveSuccessMessage(`Zapisano trasę „${payload.name}”.`)
+        const save = getUnconfirmedSave(authUser.id, selected)
+        save.details = { name: payload.name, tags: payload.tags, is_favorite: payload.is_favorite }
+        saved = await insertRoute(save, selected, payload)
       }
 
+      setSaveSuccessMessage(`${shouldUpdate ? 'Zaktualizowano' : 'Zapisano'} trasę „${payload.name}”.`)
       setSavedRoutesRefreshKey((current) => current + 1)
+      const savedRoute = {
+        id: saved.id,
+        saveId: saved.saveId,
+        name: payload.name,
+        tags: payload.tags,
+        isFavorite: payload.is_favorite,
+      }
+      // The user moved on to another route: this one is saved, but what they see now stays.
+      if (planVersion !== planVersionRef.current) {
+        // Another variant of the overwritten route still belongs to it and to its new details.
+        // Opened again meanwhile, it may be an older version, so it keeps its own version id.
+        setLoadedSavedRoute((current) => (shouldUpdate && current === loadedSavedRoute ? savedRoute : current))
+        return
+      }
+
+      startNewPlan()
+      setLoadedSavedRoute(savedRoute)
+      setRouteGeoJson(geojsonToSave)
+      setSelectedRouteIndex(0)
       setPlannerPanel('savedDetail')
       setShowSaveRouteModal(false)
     } catch (saveError) {
-      setError(toUserMessage(saveError, 'Nie udało się zapisać trasy.'))
+      const message = toUserMessage(saveError, 'Nie udało się zapisać trasy.')
+      setError(planVersion === planVersionRef.current ? message : `Trasa „${draft.name}”: ${message}`)
     } finally {
-      setIsSavingRoute(false)
+      setSavingRoute(null)
     }
   }
 
@@ -968,15 +1030,11 @@ function App() {
     const start = pointFromCoordinate(coordinates[0])
     const end = pointFromCoordinate(coordinates[coordinates.length - 1])
 
-    setRouteGeoJson(null)
-    setSelectedRouteIndex(0)
-    setLoadedSavedRouteId(null)
-    bumpRouteDisplay()
+    clearPlannedRoute()
 
     setRouteMode(savedRoute.mode)
     setSaveSuccessMessage('')
     setError('')
-    setIsLoadingRoute(false)
     setViaStops([])
 
     if (savedRoute.mode === 'Loop') {
@@ -1014,8 +1072,13 @@ function App() {
       setLockedPoint(null)
     }
 
-    setLoadedSavedRouteId(savedRoute.id)
-    setLoadedSavedRouteName(savedRoute.name || '')
+    setLoadedSavedRoute({
+      id: savedRoute.id,
+      saveId: geojson.save_id,
+      name: savedRoute.name,
+      tags: savedRoute.tags,
+      isFavorite: savedRoute.isFavorite,
+    })
     setRouteGeoJson(cloneGeoJson(geojson))
     bumpRouteDisplay()
     setPlannerPanel('savedDetail')
@@ -1059,12 +1122,15 @@ function App() {
     setSaveSuccessMessage('')
 
     try {
-      const { feature: navigableFeature, refreshed } = await ensureNavigableFeature({
-        feature: args.feature,
-        mode: args.mode,
-        distanceKm: args.distanceKm,
-        ...routePreferencePayload,
-      })
+      const { feature: navigableFeature, refreshed } = await withTimeout(
+        ensureNavigableFeature({
+          feature: args.feature,
+          mode: args.mode,
+          distanceKm: args.distanceKm,
+          ...routePreferencePayload,
+        }),
+        ROUTE_TIMEOUT_MS,
+      )
 
       if (refreshed) {
         setSaveSuccessMessage(
@@ -1084,8 +1150,10 @@ function App() {
       trackEvent('ride_prepare_ok', { mode: args.mode })
     } catch (prepareError) {
       setError(
-        prepareError.message ||
+        toUserMessage(
+          prepareError,
           'Nie udało się przygotować nawigacji. Spróbuj ponownie wyznaczyć trasę w planerze.',
+        ),
       )
       trackEvent('ride_prepare_fail', { message: prepareError.message })
       captureException(prepareError, { where: 'executeStartRide' })
@@ -1125,18 +1193,16 @@ function App() {
       return
     }
 
+    if (isSavingRoute) return
+    const planVersion = planVersionRef.current
+    setSavingRoute({ name: currentRouteName })
+    setError('')
     try {
       let routeId = loadedSavedRouteId
       let routeName = currentRouteName
 
       if (!routeId) {
-        const {
-          data: { user: authUser },
-          error: userError,
-        } = await supabase.auth.getUser()
-        if (userError || !authUser) {
-          throw new Error('Sesja wygasła. Zaloguj się ponownie.')
-        }
+        const authUser = await getSignedInUser()
 
         const features = Array.isArray(routeGeoJson?.features)
           ? [...routeGeoJson.features]
@@ -1158,34 +1224,28 @@ function App() {
           ROUTE_NAME_MAX,
         )
 
-        const { data: inserted, error: saveError } = await supabase
-          .from('saved_routes')
-          .insert({
-            user_id: authUser.id,
-            name: autoName,
-            mode: routeMode,
-            geojson: geojsonToSave,
-            distance_km: summary
-              ? Math.round((summary.distanceMeters / 1000) * 100) / 100
-              : null,
-            duration_seconds: summary
-              ? Math.round(summary.durationSeconds)
-              : null,
+        const save = getUnconfirmedSave(authUser.id, selected)
+        const saved = await insertRoute(save, selected, {
+          name: autoName,
+          ...save.details,
+          mode: routeMode,
+          geojson: geojsonToSave,
+          distance_km: summary ? Math.round((summary.distanceMeters / 1000) * 100) / 100 : null,
+          duration_seconds: summary ? Math.round(summary.durationSeconds) : null,
+        })
+        routeId = saved.id
+        routeName = saved.name
+
+        if (planVersion === planVersionRef.current) {
+          startNewPlan()
+          setLoadedSavedRoute({
+            id: routeId,
+            saveId: saved.saveId,
+            name: routeName,
+            tags: save.details?.tags,
+            isFavorite: save.details?.is_favorite,
           })
-          .select('id, name')
-          .maybeSingle()
-
-        if (saveError) {
-          throw new Error(polishSaveError(saveError.message))
-        } else if (!inserted?.id) {
-          throw new Error('Nie udało się przygotować linku na telefon.')
-        } else {
-          routeId = inserted.id
-          routeName = inserted.name
         }
-
-        setLoadedSavedRouteId(routeId)
-        setLoadedSavedRouteName(routeName)
         setSavedRoutesRefreshKey((current) => current + 1)
         setSaveSuccessMessage(
           'Zapisano prywatną trasę, żeby otworzyć ją po zalogowaniu na telefonie.',
@@ -1199,6 +1259,8 @@ function App() {
       setShowOpenOnPhone(true)
     } catch (phoneError) {
       setError(toUserMessage(phoneError, 'Nie udało się przygotować linku na telefon.'))
+    } finally {
+      setSavingRoute(null)
     }
   }
 
@@ -1305,23 +1367,29 @@ function App() {
       setView('planner')
       setError('')
 
+      setShareProblem(null)
+
       if (!isUuid(pendingShareId)) {
-        setError('Link udostępniania jest nieprawidłowy.')
+        setShareProblem('invalid')
         setPendingShareId(null)
         window.history.replaceState({}, '', window.location.pathname)
         return
       }
 
-      const { data, error: fetchError } = await supabase
-        .rpc('get_shared_route', { p_share_token: pendingShareId })
-        .maybeSingle()
+      const { data, error: fetchError } = await withTimeout(
+        supabase.rpc('get_shared_route', { p_share_token: pendingShareId }).maybeSingle(),
+      ).catch((timeoutError) => ({ data: null, error: timeoutError }))
 
       if (cancelled) return
 
-      if (fetchError || !data) {
-        setError(
-          'Nie udało się wczytać udostępnionej trasy. Link może być nieaktualny lub został unieważniony.',
-        )
+      // No answer says nothing about the link: keep it, so it can be tried again.
+      if (fetchError) {
+        setShareProblem(navigator.onLine === false ? 'offline' : 'server')
+        return
+      }
+
+      if (!data) {
+        setShareProblem('gone')
         setPendingShareId(null)
         window.history.replaceState({}, '', window.location.pathname)
         return
@@ -1334,7 +1402,6 @@ function App() {
         geojson: data.geojson,
         distanceKm: data.distance_km != null ? Number(data.distance_km) : null,
       })
-      setLoadedSavedRouteId(null)
       setPlannerPanel('plan')
       setSaveSuccessMessage(`Wczytano udostępnioną trasę „${data.name}”.`)
       setPendingShareId(null)
@@ -1347,7 +1414,7 @@ function App() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingShareId])
+  }, [pendingShareId, shareAttempt])
 
   useEffect(() => {
     if (!pendingRideId || isAuthLoading) return undefined
@@ -1423,6 +1490,13 @@ function App() {
       cancelled = true
     }
   }, [pendingRideId, isAuthLoading, isAuthenticated, user?.id])
+
+  const shareStatus = shareProblem || (isShareSlow ? 'slow' : null)
+  const closeSharedRoute = () => {
+    setPendingShareId(null)
+    setShareProblem(null)
+    window.history.replaceState({}, '', window.location.pathname)
+  }
 
   const handleMapClick = (latlng) => {
     // Gdy trasa jest już na mapie (np. wczytana zapisana), klik nie zmienia punktów.
@@ -1554,6 +1628,7 @@ function App() {
         }],
         [showAuthModal, () => setShowAuthModal(false)],
         [showSaveRouteModal, () => setShowSaveRouteModal(false)],
+        [shareStatus, closeSharedRoute],
         [showGoogleMapsExportNotice, () => setShowGoogleMapsExportNotice(false)],
         [showOpenOnPhone, () => setShowOpenOnPhone(false)],
         [showProfileModal, () => setShowProfileModal(false)],
@@ -1655,7 +1730,9 @@ function App() {
               // The website has a home page to go back to; the app does not.
               onGoHome: isNativePlatform() ? null : goToHome,
               error,
+              canRetryRoute,
               saveSuccessMessage,
+              savingMessage,
               routeMode,
               handleRouteModeChange,
               startPoint,
@@ -1690,7 +1767,7 @@ function App() {
               selectedRouteGeoJson,
               selectedFeature,
               selectedRouteIndex,
-              setSelectedRouteIndex,
+              handleSelectVariant,
               routeAlternatives,
               routeStats,
               selectedRouteSurfaces,
@@ -1743,6 +1820,7 @@ function App() {
           openSavedPanel={openSavedPanel}
           plannerPanel={plannerPanel}
           saveSuccessMessage={saveSuccessMessage}
+          savingMessage={savingMessage}
           handleLoadSavedRoute={handleLoadSavedRoute}
           handleRideSavedRoute={handleRideSavedRoute}
           handleOpenSavedRouteOnPhone={handleOpenSavedRouteOnPhone}
@@ -1763,6 +1841,7 @@ function App() {
           endPoint={endPoint}
           endInput={endInput}
           isSearchingEnd={isSearchingEnd}
+          searchingViaId={searchingViaId}
           viaStops={viaStops}
           routeExtrasOpen={routeExtrasOpen}
           setRouteExtrasOpen={setRouteExtrasOpen}
@@ -1785,7 +1864,7 @@ function App() {
           handleLoopSubmit={handleLoopSubmit}
           routeAlternatives={routeAlternatives}
           selectedRouteIndex={selectedRouteIndex}
-          setSelectedRouteIndex={setSelectedRouteIndex}
+          handleSelectVariant={handleSelectVariant}
           routeStats={routeStats}
           handleStartRide={handleStartRide}
           moreActionsOpen={moreActionsOpen}
@@ -1796,6 +1875,7 @@ function App() {
           handleExportToGpx={handleExportToGpx}
           handleExportToGoogleMaps={handleExportToGoogleMaps}
           error={error}
+          canRetryRoute={canRetryRoute}
           handleMapClick={handleMapClick}
           lockedPoint={lockedPoint}
           userLocation={userLocation}
@@ -1829,9 +1909,15 @@ function App() {
         setShowOnboarding={setShowOnboarding}
         legalDoc={legalDoc}
         showSaveRouteModal={showSaveRouteModal}
-        loadedSavedRouteName={loadedSavedRouteName}
-        loadedSavedRouteId={loadedSavedRouteId}
+        loadedSavedRoute={loadedSavedRoute}
         isSavingRoute={isSavingRoute}
+        saveError={error}
+        shareStatus={shareStatus}
+        closeSharedRoute={closeSharedRoute}
+        retrySharedRoute={() => {
+          setShareProblem(null)
+          setShareAttempt((current) => current + 1)
+        }}
         setShowSaveRouteModal={setShowSaveRouteModal}
         handleSaveRouteConfirm={handleSaveRouteConfirm}
         showGoogleMapsExportNotice={showGoogleMapsExportNotice}

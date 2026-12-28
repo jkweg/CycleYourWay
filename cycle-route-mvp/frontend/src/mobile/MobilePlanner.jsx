@@ -33,9 +33,6 @@ import { useWaitedFor } from '../lib/useWaitedFor'
 const PlannerMap = lazy(() => import('../PlannerMap'))
 const ElevationChart = lazy(() => import('../ElevationChart'))
 
-// The API may work on a route for up to 45 s and on a loop for up to 60 s.
-const ROUTE_WAIT_LIMIT_MS = 50_000
-const LOOP_WAIT_LIMIT_MS = 65_000
 const LOOP_PRESETS = [20, 40, 60, 100]
 // Map space taken by the floating top bar; the bottom inset is the sheet's live height.
 const MAP_TOP_INSET = 120
@@ -165,7 +162,7 @@ function PrimaryAction({ onClick, disabled, busy = false, children }) {
 }
 
 function SheetMessages({ p }) {
-  if (!p.error && !p.saveSuccessMessage) return null
+  if (!p.error && !p.saveSuccessMessage && !p.savingMessage) return null
   return (
     <div className="space-y-2">
       {p.error && (
@@ -173,6 +170,7 @@ function SheetMessages({ p }) {
           {p.error}
         </p>
       )}
+      {p.savingMessage && <Notice>{p.savingMessage}</Notice>}
       {p.saveSuccessMessage && (
         <p role="status" className="rounded-2xl border border-[#b5cf6b] bg-sage-soft px-4 py-3 text-sm font-medium text-[#3f4a1f]">
           {p.saveSuccessMessage}
@@ -187,8 +185,7 @@ function PlanSubmit({ p }) {
   const isLoop = p.routeMode === 'Loop'
   const [attempt, setAttempt] = useState(0)
   const isSlow = useWaitedFor(p.isLoadingRoute, 8000, attempt)
-  const isStuck = useWaitedFor(p.isLoadingRoute, isLoop ? LOOP_WAIT_LIMIT_MS : ROUTE_WAIT_LIMIT_MS, attempt)
-  const isBusy = p.isLoadingRoute && !isStuck
+  const isBusy = p.isLoadingRoute
 
   const handleSubmit = () => {
     setAttempt((current) => current + 1)
@@ -199,13 +196,9 @@ function PlanSubmit({ p }) {
   return (
     <div className="space-y-2">
       <SheetMessages p={p} />
-      {isStuck ? (
-        <Notice tone="error">Serwer nie odpowiada. Punkty zostały na mapie. Sprawdź internet i spróbuj ponownie.</Notice>
-      ) : (
-        isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>
-      )}
+      {isSlow && <Notice>Wyznaczanie trwa dłużej niż zwykle. Jeszcze liczymy…</Notice>}
       <PrimaryAction onClick={handleSubmit} disabled={isBusy} busy={isBusy}>
-        {isBusy ? 'Wyznaczanie…' : isStuck ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
+        {isBusy ? 'Wyznaczanie…' : p.canRetryRoute ? 'Spróbuj ponownie' : isLoop ? 'Wyznacz pętlę' : 'Wyznacz trasę'}
       </PrimaryAction>
     </div>
   )
@@ -412,7 +405,7 @@ function ResultCard({ p, onExpand, handle, label }) {
               type="button"
               role="radio"
               aria-checked={p.selectedRouteIndex === alt.index}
-              onClick={() => p.setSelectedRouteIndex(alt.index)}
+              onClick={() => p.handleSelectVariant(alt.index)}
               className={`tap h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
                 p.selectedRouteIndex === alt.index ? 'bg-ink text-vanilla' : 'border-[1.5px] border-sand text-ink'
               }`}
@@ -436,7 +429,7 @@ function ResultCard({ p, onExpand, handle, label }) {
           type="button"
           aria-label="Zapisz trasę"
           onClick={p.handleSaveRouteClick}
-          disabled={p.isSavingRoute}
+          disabled={p.isSavingRoute || p.isLoadingRoute}
           className="grid h-12 place-items-center rounded-full border-[1.5px] border-ink/20 bg-cream text-ink disabled:opacity-60"
         >
           <IconBookmark size={22} />
@@ -511,18 +504,23 @@ function DetailsSheet({ p, onCollapse, handle, label }) {
             </div>
           </div>
         )}
+        {p.savingMessage && <Notice>{p.savingMessage}</Notice>}
         <div className="grid grid-cols-4 gap-2">
           {[
-            { label: 'Zapisz', icon: IconBookmark, onClick: p.handleSaveRouteClick },
+            {
+              label: 'Zapisz', icon: IconBookmark, onClick: p.handleSaveRouteClick,
+              disabled: p.isSavingRoute || p.isLoadingRoute,
+            },
             { label: 'GPX', icon: IconDownload, onClick: p.handleExportToGpx },
             { label: 'Google Maps', icon: IconExternalLink, onClick: p.handleExportToGoogleMaps },
             { label: 'Wyczyść', icon: IconTrash, onClick: p.clearCurrentPlan },
-          ].map(({ label, icon: Icon, onClick }) => (
+          ].map(({ label, icon: Icon, onClick, disabled }) => (
             <button
               key={label}
               type="button"
               onClick={onClick}
-              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-cream text-[11px] font-semibold text-ink"
+              disabled={disabled}
+              className="flex h-[58px] flex-col items-center justify-center gap-1 rounded-[16px] bg-cream text-[11px] font-semibold text-ink disabled:opacity-60"
             >
               <Icon size={20} className="text-burnt-orange-dark" />
               {label}

@@ -5,14 +5,23 @@ import { Button, Field, Notice, Spinner } from './components/ui/controls'
 import { Stamp } from './components/ui/ornaments'
 import { SLOW_MESSAGE } from './lib/userMessages'
 import { useWaitedFor } from './lib/useWaitedFor'
-import { WRITE_TIMEOUT_MS } from './lib/withTimeout'
 
 const HEADER = { color: '#f3cf98', sticker: 'mapa' }
 
-function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, onClose, onSave }) {
+function SaveRouteModal({
+  isOpen,
+  defaultName,
+  defaultTags = [],
+  defaultFavorite = false,
+  isSaving,
+  error = '',
+  canOverwrite = false,
+  onClose,
+  onSave,
+}) {
   const [name, setName] = useState(defaultName)
-  const [tagsText, setTagsText] = useState('')
-  const [isFavorite, setIsFavorite] = useState(false)
+  const [tagsText, setTagsText] = useState(defaultTags.join(', '))
+  const [isFavorite, setIsFavorite] = useState(defaultFavorite)
 
   const [attempt, setAttempt] = useState(0)
   // A successful save closes this window, so a save that ends here has failed.
@@ -23,18 +32,20 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
     setFailed(!isSaving)
   }
   const isSlow = useWaitedFor(isSaving, 5000, attempt)
-  const isStuck = useWaitedFor(isSaving, WRITE_TIMEOUT_MS, attempt)
-  const isBusy = isSaving && !isStuck
+  // The main button repeats a failed save the way it was started, never as the other kind.
+  const [mode, setMode] = useState(canOverwrite ? 'update' : 'insert')
+  const otherMode = mode === 'update' ? 'insert' : 'update'
 
-  const submit = (event, mode = 'insert') => {
+  const submit = (event, saveMode) => {
     event.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) return
     setAttempt((current) => current + 1)
-    onSave({ name: trimmed, tags: normalizeTags(tagsText), isFavorite }, mode)
+    setMode(saveMode)
+    onSave({ name: trimmed, tags: normalizeTags(tagsText), isFavorite }, saveMode)
   }
 
-  const disabled = isBusy || !name.trim()
+  const disabled = isSaving || !name.trim()
 
   return (
     <Sheet
@@ -52,18 +63,18 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
       footer={
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" form="save-route-form" className="w-full sm:flex-1" disabled={disabled}>
-            {isBusy && <Spinner />}
-            {isBusy ? 'Zapisywanie…' : failed || isStuck ? 'Spróbuj ponownie' : canOverwrite ? 'Nadpisz' : 'Zapisz'}
+            {isSaving && <Spinner />}
+            {isSaving ? 'Zapisywanie…' : failed ? 'Spróbuj ponownie' : mode === 'update' ? 'Nadpisz' : 'Zapisz'}
           </Button>
           {canOverwrite && (
-            <Button tone="outline" className="w-full sm:flex-1" disabled={disabled} onClick={(event) => submit(event, 'insert')}>
-              Zapisz jako nową
+            <Button tone="outline" className="w-full sm:flex-1" disabled={disabled} onClick={(event) => submit(event, otherMode)}>
+              {otherMode === 'insert' ? 'Zapisz jako nową' : 'Nadpisz wczytaną'}
             </Button>
           )}
         </div>
       }
     >
-      <form id="save-route-form" className="space-y-4" onSubmit={(event) => submit(event, canOverwrite ? 'update' : 'insert')}>
+      <form id="save-route-form" className="space-y-4" onSubmit={(event) => submit(event, mode)}>
         <Field
           id="route-name"
           label="Nazwa trasy"
@@ -83,16 +94,10 @@ function SaveRouteModal({ isOpen, defaultName, isSaving, canOverwrite = false, o
         />
         {failed && (
           <Notice tone="error">
-            Nie udało się zapisać trasy. Nazwa i tagi zostały w formularzu. Sprawdź internet i spróbuj ponownie.
+            {error || 'Nie udało się zapisać trasy.'} Nazwa i tagi zostały w formularzu.
           </Notice>
         )}
-        {isStuck ? (
-          <Notice tone="error">
-            Serwer nie potwierdził zapisu. Trasa mogła się zapisać: sprawdź „Zapisane”, zanim spróbujesz ponownie.
-          </Notice>
-        ) : (
-          isSlow && <Notice>{SLOW_MESSAGE}</Notice>
-        )}
+        {isSlow && <Notice>{SLOW_MESSAGE}</Notice>}
         <button
           type="button"
           aria-pressed={isFavorite}
