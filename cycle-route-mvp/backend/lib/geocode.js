@@ -1,11 +1,15 @@
 /**
  * Geocoding helpers for Polish addresses.
- * Nominatim (OSM) handles city-first queries better than Pelias/ORS for small PL towns.
+ * Suggestions join our own list of places (lib/places.js) with streets and addresses from ORS.
+ * Nominatim (OSM) helps only with a submitted search that they do not know.
  */
 
 const axios = require("axios");
 const { geocodeBudget } = require("./providerBudget");
+const { TtlCache } = require("./orsCache");
 const { ORS_AUTOCOMPLETE_URL, ORS_SEARCH_URL } = require("./orsConfig");
+const { foldText, parseQuery, scorePlace, tokenize } = require("./placeMatch");
+const { moveTownToEnd, searchPlaces } = require("./places");
 const {
   cacheGet,
   cacheSet,
@@ -14,6 +18,17 @@ const {
 
 const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 const NOMINATIM_REVERSE_URL = "https://nominatim.openstreetmap.org/reverse";
+
+/** Counties, regions and the like: areas, not places to ride to. */
+const ORS_AREA_LAYERS = new Set([
+  "country", "dependency", "macroregion", "region", "macrocounty", "county", "localadmin", "postalcode",
+]);
+const ORS_IMPORTANCE = { street: 3, address: 3 };
+const ORS_OTHER_IMPORTANCE = 2.2;
+const SUGGESTION_COUNT = 10;
+const SUGGESTION_TIMEOUT_MS = 3000;
+/** Keeps the ORS answer for a moment, so Enter gives what the list showed without asking again. */
+const suggestionCache = new TtlCache({ maxSize: 200 });
 
 const CITY_STREET_NUMBER =
   /^([A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ][A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ.'\-\s]{1,40}?)\s+([A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ][A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ.'\-\s]{1,60}?)\s+(\d+[A-Za-z]?)$/u;
@@ -285,7 +300,7 @@ async function searchNominatim(text, limit) {
   return results;
 }
 
-async function searchOrs({ text, limit, apiKey, autocomplete }) {
+async function searchOrs({ text, limit, apiKey, autocomplete, timeout = 12000 }) {
   const url = autocomplete ? ORS_AUTOCOMPLETE_URL : ORS_SEARCH_URL;
   const response = await geocodeBudget.runWithRetry(() => axios.get(url, {
     headers: { Authorization: apiKey },
@@ -295,7 +310,7 @@ async function searchOrs({ text, limit, apiKey, autocomplete }) {
       "boundary.country": "PL",
       lang: "pl",
     },
-    timeout: 12000,
+    timeout,
   }));
 
   const features = Array.isArray(response.data?.features)
@@ -303,15 +318,83 @@ async function searchOrs({ text, limit, apiKey, autocomplete }) {
     : [];
 
   return features
+    .filter((feature) => !ORS_AREA_LAYERS.has(feature?.properties?.layer))
     .map((feature) => {
       const coords = feature?.geometry?.coordinates;
       const lon = Array.isArray(coords) ? Number(coords[0]) : null;
       const lat = Array.isArray(coords) ? Number(coords[1]) : null;
       const name = formatOrsLabel(feature?.properties || {});
       if (!Number.isFinite(lon) || !Number.isFinite(lat) || !name) return null;
-      return { name, lat, lon, source: "ors", priority: 5 };
+      return { name, lat, lon, source: "ors", priority: 5, properties: feature.properties };
     })
     .filter(Boolean);
+}
+
+/** The ORS answer in the same shape and on the same scale as our own places, or null when it does not fit. */
+function scoreOrsResult(query, { name, lat, lon, properties }) {
+  const { layer, street, housenumber, county, region, localadmin } = properties;
+  const title = street && housenumber ? `${street} ${housenumber}` : properties.name || street || name;
+  const fit = scorePlace(query, {
+    name: tokenize(title),
+    town: tokenize(properties.locality || localadmin),
+    around: [tokenize([county, region, localadmin].filter(Boolean).join(" "))],
+    importance: ORS_IMPORTANCE[layer] || ORS_OTHER_IMPORTANCE,
+  });
+  return fit && { ...fit, name, title, lat, lon, type: layer };
+}
+
+/** About one kilometre. */
+const isNear = (a, b) => Math.abs(a.lat - b.lat) < 0.01 && Math.abs(a.lon - b.lon) < 0.015;
+
+function pickSuggestions(items) {
+  const sorted = items.filter(Boolean).sort((a, b) => b.score - a.score);
+  const picked = [];
+  for (const item of sorted) {
+    // A typo is a guess, needed only when nothing fits the text as it is.
+    if (item.hasTypo && !sorted[0].hasTypo) continue;
+    if (picked.some((other) => foldText(other.title) === foldText(item.title) && isNear(other, item))) continue;
+    picked.push(item);
+  }
+  const seen = new Set();
+  return picked.flatMap(({ name, longName, lat, lon, type }) => {
+    const isRepeated = picked.filter((other) => other.name === name).length > 1;
+    const label = isRepeated && longName ? longName : name;
+    if (seen.has(label)) return [];
+    seen.add(label);
+    return [{ name: label, lat, lon, type }];
+  });
+}
+
+function askOrsForSuggestions(text, apiKey) {
+  const key = text.toLowerCase();
+  const known = suggestionCache.get(key);
+  if (known) return known;
+  const answer = searchOrs({
+    text, limit: SUGGESTION_COUNT, apiKey, autocomplete: true, timeout: SUGGESTION_TIMEOUT_MS,
+  });
+  suggestionCache.set(key, answer);
+  answer.catch(() => suggestionCache.delete(key));
+  return answer;
+}
+
+/** Places for the typed text, best first. Throws only when ORS fails and our own list has nothing. */
+async function suggestPlaces(text, apiKey) {
+  const places = searchPlaces(text, SUGGESTION_COUNT);
+  if (!apiKey) return pickSuggestions(places);
+  let answers = [];
+  try {
+    // Neither the type of our label, as in "Wawel (szczyt)", nor the town at the front helps ORS.
+    answers = await askOrsForSuggestions(moveTownToEnd(text.replace(/\([^)]*\)/g, " ").trim() || text, places), apiKey);
+  } catch (error) {
+    if (places.length === 0) throw error;
+    console.warn("[geocode] suggestions without ORS:", error.message);
+  }
+  const query = parseQuery(text);
+  return pickSuggestions([
+    ...places,
+    // Towns and villages come from our own list, with the point in their centre.
+    ...answers.filter(({ properties }) => properties.layer !== "locality").map((item) => scoreOrsResult(query, item)),
+  ]);
 }
 
 function mergeResults(lists, limit) {
@@ -340,7 +423,8 @@ function mergeResults(lists, limit) {
 }
 
 /**
- * Geocode Polish free-text with query variants + Nominatim (+ ORS fallback).
+ * Geocode Polish free-text. A submitted search gives the same first place as the suggestions;
+ * when they have nothing, it goes on to Nominatim with query variants (+ ORS fallback).
  */
 async function geocodePolishAddress({
   address,
@@ -350,11 +434,11 @@ async function geocodePolishAddress({
 }) {
   // Public Nominatim explicitly prohibits autocomplete. Never use it as a
   // fallback for suggestions, including when Pelias fails or returns no rows.
-  if (autocomplete) {
-    if (!orsApiKey) return [];
-    return mergeResults([await searchOrs({
-      text: String(address || "").trim(), limit, apiKey: orsApiKey, autocomplete: true,
-    })], limit);
+  try {
+    const suggestions = await suggestPlaces(String(address || "").trim(), orsApiKey);
+    if (autocomplete || suggestions.length > 0) return suggestions.slice(0, limit);
+  } catch (error) {
+    if (autocomplete) throw error;
   }
   const variants = expandQueryVariants(address);
   const primary = variants[0];
@@ -387,7 +471,6 @@ async function geocodePolishAddress({
         text: primary,
         limit,
         apiKey: orsApiKey,
-        autocomplete,
       }),
     );
     if (secondary) {
@@ -396,7 +479,6 @@ async function geocodePolishAddress({
           text: secondary,
           limit,
           apiKey: orsApiKey,
-          autocomplete,
         }),
       );
     }

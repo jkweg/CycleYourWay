@@ -72,15 +72,17 @@ test("API safety boundaries with mocked providers and no real credentials", asyn
 
   await t.test("autocomplete uses Pelias only, including failures and quotas", async () => {
     const { body } = await request("/api/geocode?address=Warszawa&autocomplete=true", {}, 200);
-    assert.equal(body.results[0].name, "Warszawa");
+    assert.equal(body.results[0].name, "Warszawa, woj. mazowieckie");
     denyGeocode = true;
-    await request("/api/geocode?address=Krakow&autocomplete=true", {}, 503);
-    const { response, body: limited } = await request("/api/geocode?address=Poznan&autocomplete=true", {}, 429);
+    // Towns are in our own list, so only a text it does not know can fail.
+    await request("/api/geocode?address=Qwertyuiop+7&autocomplete=true", {}, 503);
+    await request("/api/geocode?address=Krakow&autocomplete=true", {}, 200);
+    const { response, body: limited } = await request("/api/geocode?address=Qwertyuiop+8&autocomplete=true", {}, 429);
     assert.equal(limited.code, "PROVIDER_BUDGET_EXCEEDED");
     assert.ok(Number(response.headers.get("retry-after")) > 0);
     assert.equal(calls.length, 2);
     const { geocodePolishAddress } = require("./geocode");
-    assert.deepEqual(await geocodePolishAddress({ address: "Warszawa", autocomplete: true }), []);
+    assert.deepEqual(await geocodePolishAddress({ address: "Qwertyuiop 7", autocomplete: true }), []);
     assert.equal(calls.length, 2);
   });
 
