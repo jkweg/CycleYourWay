@@ -21,6 +21,10 @@ class TtlCache {
     return entry.value;
   }
 
+  delete(key) {
+    this.store.delete(key);
+  }
+
   set(key, value) {
     if (this.store.has(key)) this.store.delete(key);
     this.store.set(key, { value, expiresAt: Date.now() + this.ttlMs });

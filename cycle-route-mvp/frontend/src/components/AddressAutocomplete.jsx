@@ -16,6 +16,14 @@ const MESSAGE_CLASS =
   'py-1.5 text-[13px] md:absolute md:z-40 md:mt-1.5 md:hidden md:w-full md:rounded-xl md:border md:border-sand ' +
   'md:bg-cream md:px-3.5 md:shadow-lg md:group-focus-within:block'
 
+const numbersIn = (text) => text.toLowerCase().replace(/\b\d{2}-\d{3}\b/g, ' ').match(/\d+\p{L}?/gu) || []
+
+/** "Rynek Główny" for "Rynek Główny 12": the full search may still know the house. */
+const lacksNumber = (name, query) => {
+  const known = numbersIn(name)
+  return numbersIn(query).some((number) => !known.includes(number))
+}
+
 function AddressAutocomplete({
   id,
   value,
@@ -24,8 +32,10 @@ function AddressAutocomplete({
   onSubmit,
   placeholder = 'np. Rynek 1, Krosno',
   disabled = false,
+  hasBusyButton = false,
 }) {
   const [suggestions, setSuggestions] = useState([])
+  const [suggestedFor, setSuggestedFor] = useState('')
   const [history, setHistory] = useState(() => readAddressHistory())
   const [isOpen, setIsOpen] = useState(false)
   const [isFetching, setIsFetching] = useState(false)
@@ -36,14 +46,18 @@ function AddressAutocomplete({
   // Search problems matter only for text typed here, not for values set by the
   // map, GPS or a picked suggestion.
   const [typedValue, setTypedValue] = useState(null)
+  // The text of the full search that is still running.
+  const [submitted, setSubmitted] = useState(null)
+  const submitCountRef = useRef(0)
   const wrapperRef = useRef(null)
   const inputRef = useRef(null)
   const debounceRef = useRef(null)
+  const isTyped = typedValue === value
 
   useEffect(() => {
     const query = value.trim()
 
-    if (query.length < 2) {
+    if (query.length < 2 || !isTyped) {
       return undefined
     }
 
@@ -68,6 +82,7 @@ function AddressAutocomplete({
 
         const nextSuggestions = data.results || []
         setSuggestions(nextSuggestions)
+        setSuggestedFor(query)
         setIsOpen(nextSuggestions.length > 0)
         setActiveIndex(-1)
         if (nextSuggestions.length === 0) setProblem({ message: NO_RESULTS })
@@ -87,7 +102,7 @@ function AddressAutocomplete({
       clearTimeout(debounceRef.current)
       controller.abort()
     }
-  }, [value, attempt])
+  }, [value, attempt, isTyped])
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -107,26 +122,59 @@ function AddressAutocomplete({
     setHistory(nextHistory)
     onSelect(result)
     setTypedValue(null)
+    setSubmitted(null)
     setSuggestions([])
     setIsOpen(false)
     setShowHistory(false)
     setActiveIndex(-1)
   }
 
-  const dropdownItems = showHistory ? history : suggestions
+  const showRemoteDropdown =
+    value.trim().length >= 2 && isOpen && suggestions.length > 0
+  const showHistoryDropdown =
+    showHistory && history.length > 0 && value.trim().length < 2
+  const showDropdown = showRemoteDropdown || showHistoryDropdown
+  const dropdownItems = showHistoryDropdown ? history : suggestions
+  // While the next answer is on its way, the list still belongs to the previous text.
+  const isUpToDate = showHistoryDropdown || suggestedFor === value.trim()
+
+  const handleSubmit = async () => {
+    // From now on a late list must not open over the result of the search.
+    setTypedValue(null)
+    setIsOpen(false)
+    setShowHistory(false)
+    setActiveIndex(-1)
+    submitCountRef.current += 1
+    const count = submitCountRef.current
+    setSubmitted(value)
+    try {
+      await onSubmit?.()
+    } finally {
+      if (count === submitCountRef.current) setSubmitted(null)
+    }
+  }
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if ((isOpen || showHistory) && dropdownItems.length > 0) {
-        handleSelect(dropdownItems[activeIndex >= 0 ? activeIndex : 0])
-      } else if (onSubmit) {
-        onSubmit()
-      }
+      const chosen = showDropdown && isUpToDate ? dropdownItems[activeIndex] : null
+      const first = showRemoteDropdown && isUpToDate ? suggestions[0] : null
+      if (chosen) handleSelect(chosen)
+      else if (first && !lacksNumber(first.name, value)) handleSelect(first)
+      else handleSubmit()
       return
     }
 
-    if ((!isOpen && !showHistory) || dropdownItems.length === 0) return
+    if (!showDropdown) return
+
+    if (event.key === 'Escape') {
+      setIsOpen(false)
+      setShowHistory(false)
+      setActiveIndex(-1)
+      return
+    }
+
+    if (!isUpToDate) return
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
@@ -136,32 +184,26 @@ function AddressAutocomplete({
       setActiveIndex((current) =>
         current <= 0 ? dropdownItems.length - 1 : current - 1,
       )
-    } else if (event.key === 'Escape') {
-      setIsOpen(false)
-      setShowHistory(false)
-      setActiveIndex(-1)
     }
   }
 
   const handleChange = (nextValue) => {
     onChange(nextValue)
     setTypedValue(nextValue)
+    setSubmitted(null)
     setProblem(null)
+    setActiveIndex(-1)
     if (nextValue.trim().length < 2) {
       setSuggestions([])
       setIsOpen(false)
-      setActiveIndex(-1)
     }
   }
 
-  const showRemoteDropdown =
-    value.trim().length >= 2 && isOpen && suggestions.length > 0
-  const showHistoryDropdown =
-    showHistory && history.length > 0 && value.trim().length < 2
-  const showDropdown = showRemoteDropdown || showHistoryDropdown
-  const isSearching = isFetching && value.trim().length >= 2
-  const isSlow = useWaitedFor(isSearching, 5000, attempt)
-  const typedHere = typedValue === value && value.trim().length >= 2
+  const isSearching = isFetching && isTyped && value.trim().length >= 2
+  // A point set in the meantime from the map or GPS changes the text and ends the waiting too.
+  const isSubmitting = submitted === value && value.trim() !== ''
+  const isSlow = useWaitedFor(isSearching || isSubmitting, 5000, isSubmitting ? 'submit' : attempt)
+  const typedHere = isTyped && value.trim().length >= 2
 
   return (
     <div ref={wrapperRef} className="group relative min-w-0 flex-1">
@@ -190,13 +232,13 @@ function AddressAutocomplete({
         aria-controls={showDropdown ? `${id}-suggestions` : undefined}
       />
 
-      {isSearching && (
+      {(isSearching || (isSubmitting && !hasBusyButton)) && (
         <span className="pointer-events-none absolute right-3 top-4 text-stone-500">
           <Spinner />
         </span>
       )}
 
-      {typedHere && isSearching && isSlow && (
+      {isSlow && (
         <p role="status" className={`${MESSAGE_CLASS} text-ink-muted`}>
           {SERVER_START_MESSAGE}
         </p>
