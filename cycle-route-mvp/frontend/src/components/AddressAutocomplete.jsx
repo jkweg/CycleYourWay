@@ -16,6 +16,14 @@ const MESSAGE_CLASS =
   'py-1.5 text-[13px] md:absolute md:z-40 md:mt-1.5 md:hidden md:w-full md:rounded-xl md:border md:border-sand ' +
   'md:bg-cream md:px-3.5 md:shadow-lg md:group-focus-within:block'
 
+const numbersIn = (text) => text.toLowerCase().replace(/\b\d{2}-\d{3}\b/g, ' ').match(/\d+\p{L}?/gu) || []
+
+/** "Rynek Główny" for "Rynek Główny 12": the full search may still know the house. */
+const lacksNumber = (name, query) => {
+  const known = numbersIn(name)
+  return numbersIn(query).some((number) => !known.includes(number))
+}
+
 function AddressAutocomplete({
   id,
   value,
@@ -26,6 +34,7 @@ function AddressAutocomplete({
   disabled = false,
 }) {
   const [suggestions, setSuggestions] = useState([])
+  const [suggestedFor, setSuggestedFor] = useState('')
   const [history, setHistory] = useState(() => readAddressHistory())
   const [isOpen, setIsOpen] = useState(false)
   const [isFetching, setIsFetching] = useState(false)
@@ -39,11 +48,12 @@ function AddressAutocomplete({
   const wrapperRef = useRef(null)
   const inputRef = useRef(null)
   const debounceRef = useRef(null)
+  const isTyped = typedValue === value
 
   useEffect(() => {
     const query = value.trim()
 
-    if (query.length < 2) {
+    if (query.length < 2 || !isTyped) {
       return undefined
     }
 
@@ -68,6 +78,7 @@ function AddressAutocomplete({
 
         const nextSuggestions = data.results || []
         setSuggestions(nextSuggestions)
+        setSuggestedFor(query)
         setIsOpen(nextSuggestions.length > 0)
         setActiveIndex(-1)
         if (nextSuggestions.length === 0) setProblem({ message: NO_RESULTS })
@@ -87,7 +98,7 @@ function AddressAutocomplete({
       clearTimeout(debounceRef.current)
       controller.abort()
     }
-  }, [value, attempt])
+  }, [value, attempt, isTyped])
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -113,20 +124,45 @@ function AddressAutocomplete({
     setActiveIndex(-1)
   }
 
-  const dropdownItems = showHistory ? history : suggestions
+  const showRemoteDropdown =
+    value.trim().length >= 2 && isOpen && suggestions.length > 0
+  const showHistoryDropdown =
+    showHistory && history.length > 0 && value.trim().length < 2
+  const showDropdown = showRemoteDropdown || showHistoryDropdown
+  const dropdownItems = showHistoryDropdown ? history : suggestions
+  // While the next answer is on its way, the list still belongs to the previous text.
+  const isUpToDate = showHistoryDropdown || suggestedFor === value.trim()
+
+  const handleSubmit = () => {
+    // From now on a late list must not open over the result of the search.
+    setTypedValue(null)
+    setIsOpen(false)
+    setShowHistory(false)
+    setActiveIndex(-1)
+    onSubmit?.()
+  }
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if ((isOpen || showHistory) && dropdownItems.length > 0) {
-        handleSelect(dropdownItems[activeIndex >= 0 ? activeIndex : 0])
-      } else if (onSubmit) {
-        onSubmit()
-      }
+      const chosen = showDropdown && isUpToDate ? dropdownItems[activeIndex] : null
+      const first = showRemoteDropdown && isUpToDate ? suggestions[0] : null
+      if (chosen) handleSelect(chosen)
+      else if (first && !lacksNumber(first.name, value)) handleSelect(first)
+      else handleSubmit()
       return
     }
 
-    if ((!isOpen && !showHistory) || dropdownItems.length === 0) return
+    if (!showDropdown) return
+
+    if (event.key === 'Escape') {
+      setIsOpen(false)
+      setShowHistory(false)
+      setActiveIndex(-1)
+      return
+    }
+
+    if (!isUpToDate) return
 
     if (event.key === 'ArrowDown') {
       event.preventDefault()
@@ -136,10 +172,6 @@ function AddressAutocomplete({
       setActiveIndex((current) =>
         current <= 0 ? dropdownItems.length - 1 : current - 1,
       )
-    } else if (event.key === 'Escape') {
-      setIsOpen(false)
-      setShowHistory(false)
-      setActiveIndex(-1)
     }
   }
 
@@ -147,21 +179,16 @@ function AddressAutocomplete({
     onChange(nextValue)
     setTypedValue(nextValue)
     setProblem(null)
+    setActiveIndex(-1)
     if (nextValue.trim().length < 2) {
       setSuggestions([])
       setIsOpen(false)
-      setActiveIndex(-1)
     }
   }
 
-  const showRemoteDropdown =
-    value.trim().length >= 2 && isOpen && suggestions.length > 0
-  const showHistoryDropdown =
-    showHistory && history.length > 0 && value.trim().length < 2
-  const showDropdown = showRemoteDropdown || showHistoryDropdown
-  const isSearching = isFetching && value.trim().length >= 2
+  const isSearching = isFetching && isTyped && value.trim().length >= 2
   const isSlow = useWaitedFor(isSearching, 5000, attempt)
-  const typedHere = typedValue === value && value.trim().length >= 2
+  const typedHere = isTyped && value.trim().length >= 2
 
   return (
     <div ref={wrapperRef} className="group relative min-w-0 flex-1">

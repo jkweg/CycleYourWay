@@ -8,7 +8,7 @@ const axios = require("axios");
 const { geocodeBudget } = require("./providerBudget");
 const { TtlCache } = require("./orsCache");
 const { ORS_AUTOCOMPLETE_URL, ORS_SEARCH_URL } = require("./orsConfig");
-const { foldText, parseQuery, scorePlace, tokenize } = require("./placeMatch");
+const { foldText, isNumber, parseQuery, scorePlace, tokenize } = require("./placeMatch");
 const { moveTownToEnd, searchPlaces } = require("./places");
 const {
   cacheGet,
@@ -27,6 +27,10 @@ const ORS_IMPORTANCE = { street: 3, address: 3 };
 const ORS_OTHER_IMPORTANCE = 2.2;
 const SUGGESTION_COUNT = 10;
 const SUGGESTION_TIMEOUT_MS = 3000;
+/** How long Enter waits for the exact house number when there already is a street or a place to give. */
+const EXACT_TIMEOUT_MS = 8000;
+/** Several answers, because the street itself often comes before the house. */
+const EXACT_COUNT = 5;
 /** Keeps the ORS answer for a moment, so Enter gives what the list showed without asking again. */
 const suggestionCache = new TtlCache({ maxSize: 200 });
 
@@ -422,9 +426,44 @@ function mergeResults(lists, limit) {
   return merged;
 }
 
+/** The typed numbers that the name has: 1 for "Rynek 12" and "Rynek 12/3". */
+function countNumbers(query, name) {
+  const words = tokenize(name);
+  return query.filter((typed) => isNumber(typed) && words.includes(typed)).length;
+}
+
+/** The address with the typed house number, or null when the exact search does not know it either. */
+async function findHouseNumber(text, suggestion, apiKey) {
+  const query = parseQuery(text);
+  const known = countNumbers(query, suggestion.name);
+  if (known === query.filter(isNumber).length) return null;
+  // In "12/3" the flat may be missing, but not the house.
+  const house = parseQuery(text.replace(/(\d+\p{L}?)\s*\/\s*\d+\p{L}?/gu, "$1"));
+  const houseNumbers = house.filter(isNumber).length;
+  // The exact answers do not name the region, so take it from the suggestion.
+  const region = tokenize(suggestion.name.match(/woj\. .*/)?.[0]);
+
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, EXACT_TIMEOUT_MS, []); });
+  try {
+    const found = await Promise.race([searchExactly(text, EXACT_COUNT, apiKey), timeout]);
+    const fitting = found.filter(({ name }) => {
+      const [title, ...area] = name.split(", ");
+      return countNumbers(house, title) === houseNumbers && countNumbers(query, title) > known &&
+        scorePlace(house, { name: tokenize(title), town: tokenize(area.join(" ")), around: [region], importance: 0 });
+    });
+    return fitting.sort((a, b) => countNumbers(query, b.name) - countNumbers(query, a.name))[0] || null;
+  } catch (error) {
+    console.warn("[geocode] no exact address:", error.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Geocode Polish free-text. A submitted search gives the same first place as the suggestions;
- * when they have nothing, it goes on to Nominatim with query variants (+ ORS fallback).
+ * Geocode Polish free-text. A submitted search gives the first suggestion, unless it lacks the typed
+ * house number and the exact search has it, or there are no suggestions at all.
  */
 async function geocodePolishAddress({
   address,
@@ -432,14 +471,23 @@ async function geocodePolishAddress({
   autocomplete = false,
   orsApiKey,
 }) {
-  // Public Nominatim explicitly prohibits autocomplete. Never use it as a
-  // fallback for suggestions, including when Pelias fails or returns no rows.
+  const text = String(address || "").trim();
+  let suggestions = [];
   try {
-    const suggestions = await suggestPlaces(String(address || "").trim(), orsApiKey);
-    if (autocomplete || suggestions.length > 0) return suggestions.slice(0, limit);
+    suggestions = await suggestPlaces(text, orsApiKey);
   } catch (error) {
     if (autocomplete) throw error;
   }
+  // Public Nominatim explicitly prohibits autocomplete. Never use it as a
+  // fallback for suggestions, including when Pelias fails or returns no rows.
+  if (autocomplete) return suggestions.slice(0, limit);
+  if (suggestions.length === 0) return searchExactly(text, limit, orsApiKey);
+  const exact = await findHouseNumber(text, suggestions[0], orsApiKey);
+  return (exact ? [exact, ...suggestions] : suggestions).slice(0, limit);
+}
+
+/** Only for a submitted text: Nominatim with query variants, then ORS. */
+async function searchExactly(address, limit, orsApiKey) {
   const variants = expandQueryVariants(address);
   const primary = variants[0];
   const secondary = variants.find((item) => item !== primary) || null;

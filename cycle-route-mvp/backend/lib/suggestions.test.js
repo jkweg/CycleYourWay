@@ -171,3 +171,65 @@ test("a text that only ORS could know reports its failure", async (t) => {
   mockOrs(t, () => { throw Object.assign(new Error("down"), { response: { status: 503 } }); });
   await assert.rejects(suggest("qwertyuiop 7"), /down/);
 });
+
+// Nominatim rows as [street, number, town]; ORS suggestions know only the street or the square.
+function mockExact(t, houses, streets = []) {
+  const asked = [];
+  t.mock.method(axios, "get", async (url) => {
+    asked.push(url);
+    if (url.endsWith("/autocomplete")) return { data: { features: streets.map(feature) } };
+    if (url.endsWith("/pelias/v1/search")) return { data: { features: [] } };
+    if (houses instanceof Error) throw houses;
+    return { data: houses.map(([road, number, city], i) => ({
+      lat: 50.0616 + i / 100, lon: 19.9384, class: "building", type: "yes",
+      address: { road, house_number: number, city, county: "powiat krakowski" },
+    })) };
+  });
+  return asked;
+}
+
+const enter = async (address) =>
+  (await geocodePolishAddress({ address, limit: 1, orsApiKey: "test-placeholder" }))[0].name;
+
+const HOUSES = [["Rynek Główny", undefined, "Kraków"], ["Rynek Główny", "1", "Kraków"], ["Rynek Główny", "12", "Kraków"],
+  ["Rynek Główny", "12A", "Kraków"], ["Rynek Główny", "14/3", "Kraków"], ["Rynek Główny", "3", "Kraków"]];
+
+for (const [number, expected] of [["12", "12"], ["12a", "12A"], ["12/3", "12"], ["14/3", "14/3"]]) {
+  for (const text of [`Kraków Rynek Główny ${number}`, `Rynek Główny ${number}, Kraków`,
+    `Rynek Główny ${number}, 31-042 Kraków, woj. małopolskie`]) {
+    test(`Enter finds the house in "${text}"`, async (t) => {
+      mockExact(t, HOUSES);
+      assert.equal(await enter(text), `Rynek Główny ${expected}, Kraków, powiat krakowski`);
+    });
+  }
+}
+
+test("the first suggestion stays when the exact search has no such house, another town or an error", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const answers = [[], [["Rynek Główny", "1", "Kraków"]], [["Rynek Główny", "77", "Tarnów"]],
+    [["Szewska", "77", "Kraków"]], new Error("down")];
+  for (const [i, houses] of answers.entries()) {
+    mockExact(t, houses);
+    // Extra spaces keep the answers of the previous round out of the cache.
+    assert.equal(await enter(`Rynek Główny${" ".repeat(i + 1)}77 Kraków`), "Rynek Główny, Kraków, woj. małopolskie");
+    t.mock.restoreAll();
+    t.mock.method(console, "warn", () => {});
+  }
+});
+
+test("a number that belongs to the name is not a house number", async (t) => {
+  const names = [["Rondo 308 Dywizjonu", ["Rondo 308 Dywizjonu Kraków", "Kraków Rondo 308 Dywizjonu"]],
+    ["plac 3 Maja", ["plac 3 Maja Kraków", "Kraków plac 3 Maja", "Kraków, pl. 3 Maja"]]];
+  for (const [name, texts] of names) {
+    for (const text of texts) {
+      const asked = mockExact(t, [["Maja", "3", "Kraków"], ["Dywizjonu", "308", "Kraków"]],
+        [["street", name, "Kraków", 50.07, 20.01]]);
+      assert.equal(await enter(text), `${name}, Kraków`, text);
+      assert.ok(asked.every((url) => url.endsWith("/autocomplete")), "no exact search needed");
+      t.mock.restoreAll();
+    }
+  }
+  mockExact(t, [["plac 3 Maja", "3", "Kraków"], ["plac 3 Maja", "5", "Kraków"]],
+    [["street", "plac 3 Maja", "Kraków", 50.07, 20.01]]);
+  assert.equal(await enter("Kraków plac 3 Maja 5"), "plac 3 Maja 5, Kraków, powiat krakowski");
+});
