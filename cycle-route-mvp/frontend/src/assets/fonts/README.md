@@ -7,4 +7,5 @@
 - Source Sans 3: Copyright 2023 Adobe, with Reserved Font Name "Source". The license does not allow
   that name in changed files, so the name stored inside them is "CYW Polish".
 
-Both under the SIL Open Font License 1.1: https://openfontlicense.org
+Both under the SIL Open Font License 1.1. The notices and the full license ship with the website and the
+Android app: `public/font-licenses.txt`. Add every new font there too.
