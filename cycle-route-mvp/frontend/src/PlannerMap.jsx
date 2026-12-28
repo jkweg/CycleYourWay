@@ -5,6 +5,7 @@ import { AttributionControl, CircleMarker, GeoJSON, MapContainer, Marker, TileLa
 import { createViaMarkerIcon, plannerEndMarkerIcon, plannerMarkerIcon } from './lib/leafletIcons'
 import { getMapTileLayer } from './lib/mapTiles'
 import './lib/leafletUnload'
+import { getLineCoordinates } from './lib/routeStats'
 import { Notice } from './components/ui/controls'
 
 const TILES_TIMEOUT_MS = 10_000
@@ -12,6 +13,13 @@ const TILES_TIMEOUT_MS = 10_000
 // The transparent fill tells the edge apart from the route line itself (fill="none").
 const ROUTE_EDGE = { color: '#fffdf1', weight: 10, opacity: 0.9, fill: true, fillOpacity: 0 }
 const OTHER_ROUTE = { color: '#7d8a94', weight: 4, opacity: 0.7, fill: false }
+
+// Saved routes can keep a simplified line in `geometry`, which cuts corners, and the full one
+// in properties. The map draws the full one; the route itself stays as it was saved.
+function withFullLine(feature) {
+  if (!feature?.properties?.cyw_full_coordinates) return feature
+  return { ...feature, geometry: { type: 'LineString', coordinates: getLineCoordinates(feature) } }
+}
 
 // Background tiles that report when none of them arrive (error or silence).
 function MapTiles({ layerRef, onFailedChange, onReady }) {
@@ -113,7 +121,7 @@ function MapInteractionController({ interactive }) {
 
 const ROUTE_FIT_SETTLE_MS = 90
 
-function RouteFitBounds({ routeGeoJson, fitPadding }) {
+function RouteFitBounds({ route, fitPadding }) {
   const map = useMap()
   const top = fitPadding?.top ?? 36
   const bottom = fitPadding?.bottom ?? 36
@@ -129,9 +137,9 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
   }, [map])
 
   useEffect(() => {
-    if (!routeGeoJson) return undefined
+    if (!route) return undefined
 
-    const bounds = L.geoJSON(routeGeoJson).getBounds()
+    const bounds = L.geoJSON(route).getBounds()
     if (!bounds.isValid()) return undefined
 
     // Keep the route clear of floating UI (mobile: top bar and bottom sheet).
@@ -163,7 +171,7 @@ function RouteFitBounds({ routeGeoJson, fitPadding }) {
       window.clearTimeout(timer)
       map.off('zoomend', fit)
     }
-  }, [map, routeGeoJson, top, bottom])
+  }, [map, route, top, bottom])
 
   return null
 }
@@ -296,7 +304,8 @@ function PlannerMap({
   const [creditsOpen, setCreditsOpen] = useState(false)
   const [tilesFailed, setTilesFailed] = useState(false)
   const tileLayerRef = useRef(null)
-  const chosenRoute = routeGeoJson?.features?.[selectedRouteIndex]
+  const drawnRoutes = useMemo(() => routeGeoJson?.features?.map(withFullLine) ?? [], [routeGeoJson])
+  const chosenRoute = drawnRoutes[selectedRouteIndex]
 
   useEffect(() => {
     if (!creditsOpen) return undefined
@@ -341,7 +350,7 @@ function PlannerMap({
           zoom={fullscreen ? 13 : 9}
           insets={fitPadding}
         />
-        <RouteFitBounds routeGeoJson={selectedRouteGeoJson} fitPadding={fitPadding} />
+        <RouteFitBounds route={chosenRoute ?? drawnRoutes[0]} fitPadding={fitPadding} />
         <MapTiles layerRef={tileLayerRef} onFailedChange={setTilesFailed} onReady={onReady} />
         <DraggableMarker
           point={startPoint}
@@ -388,7 +397,7 @@ function PlannerMap({
           </>
         )}
         {/* Under the chosen route: its light edge and the other routes. One shared pane keeps the map light. */}
-        {routeGeoJson?.features?.map((feature, index) => (
+        {drawnRoutes.map((feature, index) => (
           <GeoJSON
             key={`route-${routeDisplayKey}-${index}`}
             data={feature}
