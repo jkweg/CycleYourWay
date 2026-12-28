@@ -12,12 +12,11 @@
 // visit but reports it as LCP only on some, so LCP jumps between the title and the meadow.
 // Both lie under the intro on a first visit; "after intro" is when a person sees them.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const origin = (process.argv[2] || 'https://www.cycleyourway.pl').replace(/\/+$/, '')
-const PORT = 9555
 const SETTLE_MS = 10_500
 
 const chromePath = [
@@ -51,7 +50,8 @@ async function busyPercent() {
 const profile = mkdtempSync(join(tmpdir(), 'cyw-measure-'))
 const chrome = spawn(chromePath, [
   '--headless=new',
-  `--remote-debugging-port=${PORT}`,
+  // Any free port, so that two people measuring at once do not steer each other's browser.
+  '--remote-debugging-port=0',
   `--user-data-dir=${profile}`,
   '--no-first-run',
   'about:blank',
@@ -60,8 +60,9 @@ const chrome = spawn(chromePath, [
 async function connect() {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
-      const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()
-      const page = targets.find((target) => target.type === 'page')
+      const port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
+      const page = targets.find((target) => target.type === 'page' && target.url === 'about:blank')
       if (page) return new WebSocket(page.webSocketDebuggerUrl)
     } catch {
       // Chrome is still starting.
@@ -119,7 +120,7 @@ try {
       watch('longtask', (e) => { __measure.blocking += Math.max(0, e.duration - 50) })
       addEventListener('cyw:intro-done', () => { __measure.visible = performance.now() })
       // The mark has to be there before the first paint; an observer runs in time.
-      const marks = { title: '#hero-title span', pictures: '#hero-world img, #hero-grass img' }
+      const marks = { title: '#hero-title span, #hero-lead p', pictures: '#hero-world img, #hero-grass img' }
       new MutationObserver(() => {
         for (const [name, selector] of Object.entries(marks))
           for (const element of document.querySelectorAll(selector))
