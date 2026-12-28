@@ -266,6 +266,7 @@ export default function DesktopPlanner({
                         onChange={(nextValue) => handlePointInputChange('start', nextValue)}
                         onSelect={(result) => applyGeocodeResult('start', result)}
                         onSubmit={() => geocodeAddress('start')}
+                        hasBusyButton={isSearchingStart}
                         placeholder="Adres lub miejsce startu"
                       />
                       <button
@@ -306,6 +307,7 @@ export default function DesktopPlanner({
                         onChange={(nextValue) => handlePointInputChange('end', nextValue)}
                         onSelect={(result) => applyGeocodeResult('end', result)}
                         onSubmit={() => geocodeAddress('end')}
+                        hasBusyButton={isSearchingEnd}
                         placeholder="Adres lub miejsce docelowe"
                       />
                       <button
@@ -445,6 +447,7 @@ export default function DesktopPlanner({
                       onChange={(nextValue) => handlePointInputChange('start', nextValue)}
                       onSelect={(result) => applyGeocodeResult('start', result)}
                       onSubmit={() => geocodeAddress('start')}
+                      hasBusyButton={isSearchingStart}
                       placeholder="Adres lub miejsce startu"
                     />
                     <button

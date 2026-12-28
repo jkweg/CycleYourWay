@@ -32,6 +32,7 @@ function AddressAutocomplete({
   onSubmit,
   placeholder = 'np. Rynek 1, Krosno',
   disabled = false,
+  hasBusyButton = false,
 }) {
   const [suggestions, setSuggestions] = useState([])
   const [suggestedFor, setSuggestedFor] = useState('')
@@ -45,6 +46,9 @@ function AddressAutocomplete({
   // Search problems matter only for text typed here, not for values set by the
   // map, GPS or a picked suggestion.
   const [typedValue, setTypedValue] = useState(null)
+  // The text of the full search that is still running.
+  const [submitted, setSubmitted] = useState(null)
+  const submitCountRef = useRef(0)
   const wrapperRef = useRef(null)
   const inputRef = useRef(null)
   const debounceRef = useRef(null)
@@ -118,6 +122,7 @@ function AddressAutocomplete({
     setHistory(nextHistory)
     onSelect(result)
     setTypedValue(null)
+    setSubmitted(null)
     setSuggestions([])
     setIsOpen(false)
     setShowHistory(false)
@@ -133,13 +138,20 @@ function AddressAutocomplete({
   // While the next answer is on its way, the list still belongs to the previous text.
   const isUpToDate = showHistoryDropdown || suggestedFor === value.trim()
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     // From now on a late list must not open over the result of the search.
     setTypedValue(null)
     setIsOpen(false)
     setShowHistory(false)
     setActiveIndex(-1)
-    onSubmit?.()
+    submitCountRef.current += 1
+    const count = submitCountRef.current
+    setSubmitted(value)
+    try {
+      await onSubmit?.()
+    } finally {
+      if (count === submitCountRef.current) setSubmitted(null)
+    }
   }
 
   const handleKeyDown = (event) => {
@@ -178,6 +190,7 @@ function AddressAutocomplete({
   const handleChange = (nextValue) => {
     onChange(nextValue)
     setTypedValue(nextValue)
+    setSubmitted(null)
     setProblem(null)
     setActiveIndex(-1)
     if (nextValue.trim().length < 2) {
@@ -187,7 +200,9 @@ function AddressAutocomplete({
   }
 
   const isSearching = isFetching && isTyped && value.trim().length >= 2
-  const isSlow = useWaitedFor(isSearching, 5000, attempt)
+  // A point set in the meantime from the map or GPS changes the text and ends the waiting too.
+  const isSubmitting = submitted === value && value.trim() !== ''
+  const isSlow = useWaitedFor(isSearching || isSubmitting, 5000, isSubmitting ? 'submit' : attempt)
   const typedHere = isTyped && value.trim().length >= 2
 
   return (
@@ -217,13 +232,13 @@ function AddressAutocomplete({
         aria-controls={showDropdown ? `${id}-suggestions` : undefined}
       />
 
-      {isSearching && (
+      {(isSearching || (isSubmitting && !hasBusyButton)) && (
         <span className="pointer-events-none absolute right-3 top-4 text-stone-500">
           <Spinner />
         </span>
       )}
 
-      {typedHere && isSearching && isSlow && (
+      {isSlow && (
         <p role="status" className={`${MESSAGE_CLASS} text-ink-muted`}>
           Szukanie trwa dłużej niż zwykle…
         </p>

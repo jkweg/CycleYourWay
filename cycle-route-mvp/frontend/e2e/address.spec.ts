@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from './mocks'
 
 const places: Record<string, { name: string; lat: number; lon: number }> = {
@@ -67,4 +67,77 @@ test('Enter szuka numeru domu, którego nie ma w podpowiedzi', async ({ page, is
   await field.press('Enter')
   await expect(field).toHaveValue('Rynek 12, Kraków')
   expect(submitted).toEqual(['Rynek 12'])
+})
+
+/** The full search waits until the test answers it. */
+async function holdSearch(page: Page) {
+  const waiting: ((response: { status?: number; json: unknown }) => Promise<void>)[] = []
+  await page.route('https://api.invalid/api/geocode**', async route => {
+    if (new URL(route.request().url()).searchParams.get('autocomplete') === 'true') {
+      return route.fulfill({ json: { results: [{ name: 'Rynek, Kraków', lat: 50.06, lon: 19.94 }] } })
+    }
+    waiting.push(response => route.fulfill(response))
+  })
+  return waiting
+}
+
+const found = { json: { results: [{ name: 'Rynek 12, Kraków', lat: 50.06, lon: 19.94 }] } }
+const failed = { status: 500, json: { error: 'x' } }
+const boxOf = (field: Locator) => {
+  const box = field.locator('..')
+  return { spinner: box.locator('.animate-spin'), status: box.getByRole('status') }
+}
+
+async function submitHouse(page: Page, field: Locator, waiting: unknown[]) {
+  const before = waiting.length
+  await field.fill('')
+  await field.fill('Rynek 12')
+  await expect(page.getByRole('option', { name: 'Rynek, Kraków' })).toBeVisible()
+  await field.press('Enter')
+  await expect.poll(() => waiting.length).toBe(before + 1)
+  await expect(page.getByRole('option')).toHaveCount(0)
+}
+
+test('po Enter widać, że trwa szukanie, aż do wyniku', async ({ page, isMobile }) => {
+  const { field } = await openPlanner(page, isMobile)
+  const waiting = await holdSearch(page)
+  const { spinner, status } = boxOf(field)
+  await submitHouse(page, field, waiting)
+  // On a computer the button next to the start already shows "...", so the field has no second sign.
+  await expect(spinner).toHaveCount(isMobile ? 1 : 0)
+  if (!isMobile) await expect(page.getByRole('button', { name: '...', exact: true })).toHaveCount(1)
+  await expect(status).toHaveText('Szukanie trwa dłużej niż zwykle…', { timeout: 8000 })
+  await waiting[0](found)
+  await expect(field).toHaveValue('Rynek 12, Kraków')
+  await expect(spinner).toHaveCount(0)
+  await expect(status).toHaveCount(0)
+})
+
+test('znak szukania w przystanku znika po błędzie i po zmianie tekstu', async ({ page, isMobile }) => {
+  await openPlanner(page, isMobile)
+  const waiting = await holdSearch(page)
+  if (!isMobile) await page.getByRole('button', { name: /^Więcej opcji/ }).click()
+  await page.getByRole('button', { name: isMobile ? 'Przystanek' : '+ Punkt pośredni' }).click()
+  const field = page.getByPlaceholder(isMobile ? 'Przez…' : 'Adres punktu pośredniego')
+  const { spinner } = boxOf(field)
+
+  await submitHouse(page, field, waiting)
+  await expect(spinner).toHaveCount(1)
+  await waiting[0](failed)
+  await expect(spinner).toHaveCount(0)
+  await expect(field).toHaveValue('Rynek 12')
+
+  await submitHouse(page, field, waiting)
+  await expect(spinner).toHaveCount(1)
+  await field.fill('R')
+  await expect(spinner).toHaveCount(0)
+
+  // The first of two searches must not end the sign of the second.
+  await submitHouse(page, field, waiting)
+  await waiting[1](failed)
+  await page.waitForTimeout(300)
+  await expect(spinner).toHaveCount(1)
+  await waiting[2](found)
+  await expect(field).toHaveValue('Rynek 12, Kraków')
+  await expect(spinner).toHaveCount(0)
 })

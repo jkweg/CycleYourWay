@@ -27,8 +27,10 @@ const ORS_IMPORTANCE = { street: 3, address: 3 };
 const ORS_OTHER_IMPORTANCE = 2.2;
 const SUGGESTION_COUNT = 10;
 const SUGGESTION_TIMEOUT_MS = 3000;
-/** How long Enter waits for the exact house number when there already is a street or a place to give. */
+/** How long Enter waits for the exact house number. */
 const EXACT_TIMEOUT_MS = 8000;
+/** How much of that Nominatim has for itself, before ORS is asked for the house as well. */
+const NOMINATIM_HEAD_START_MS = 4000;
 /** Several answers, because the street itself often comes before the house. */
 const EXACT_COUNT = 5;
 /** Keeps the ORS answer for a moment, so Enter gives what the list showed without asking again. */
@@ -432,33 +434,59 @@ function countNumbers(query, name) {
   return query.filter((typed) => isNumber(typed) && words.includes(typed)).length;
 }
 
-/** The address with the typed house number, or null when the exact search does not know it either. */
+/**
+ * The address with the typed house number, or null when nobody knows it. Also gives all the other answers,
+ * and the error when ORS failed or the time ran out.
+ */
 async function findHouseNumber(text, suggestion, apiKey) {
   const query = parseQuery(text);
-  const known = countNumbers(query, suggestion.name);
-  if (known === query.filter(isNumber).length) return null;
+  const typedNumbers = query.filter(isNumber).length;
+  const known = countNumbers(query, suggestion?.name);
+  if (known === typedNumbers) return { house: null, answers: [], error: null };
   // In "12/3" the flat may be missing, but not the house.
-  const house = parseQuery(text.replace(/(\d+\p{L}?)\s*\/\s*\d+\p{L}?/gu, "$1"));
-  const houseNumbers = house.filter(isNumber).length;
+  const address = parseQuery(text.replace(/(\d+\p{L}?)\s*\/\s*\d+\p{L}?/gu, "$1"));
+  const houseNumbers = address.filter(isNumber).length;
   // The exact answers do not name the region, so take it from the suggestion.
-  const region = tokenize(suggestion.name.match(/woj\. .*/)?.[0]);
+  const region = tokenize(suggestion?.name.match(/woj\. .*/)?.[0]);
+  const fits = ({ name }) => {
+    const [title, ...area] = name.split(", ");
+    return countNumbers(address, title) === houseNumbers && countNumbers(query, title) > known &&
+      scorePlace(address, { name: tokenize(title), town: tokenize(area.join(" ")), around: [region], importance: 0 });
+  };
 
-  let timer;
-  const timeout = new Promise((resolve) => { timer = setTimeout(resolve, EXACT_TIMEOUT_MS, []); });
-  try {
-    const found = await Promise.race([searchExactly(text, EXACT_COUNT, apiKey), timeout]);
-    const fitting = found.filter(({ name }) => {
-      const [title, ...area] = name.split(", ");
-      return countNumbers(house, title) === houseNumbers && countNumbers(query, title) > known &&
-        scorePlace(house, { name: tokenize(title), town: tokenize(area.join(" ")), around: [region], importance: 0 });
-    });
-    return fitting.sort((a, b) => countNumbers(query, b.name) - countNumbers(query, a.name))[0] || null;
-  } catch (error) {
-    console.warn("[geocode] no exact address:", error.message);
-    return null;
-  } finally {
-    clearTimeout(timer);
+  const answers = [];
+  const timers = [];
+  let error = null;
+  let stop;
+  const foundAll = new Promise((resolve) => { stop = resolve; });
+  const wait = (ms) => new Promise((resolve) => { timers.push(setTimeout(resolve, ms, "late")); });
+  // Each answer counts as soon as it comes, so neither a failure nor silence elsewhere can lose it.
+  const collect = (searches, onError) => Promise.all(searches.map((search) => search.then((items) => {
+    answers.push(...items);
+    if (items.some((item) => fits(item) && countNumbers(query, item.name) === typedNumbers)) stop();
+  }, onError)));
+
+  const variants = expandQueryVariants(text).slice(0, 2);
+  const deadline = wait(EXACT_TIMEOUT_MS);
+  const nominatim = collect(variants.map((variant) => searchNominatim(variant, EXACT_COUNT)), (failure) => {
+    console.warn("[geocode] no exact address from Nominatim:", failure.message);
+  });
+  await Promise.race([foundAll, nominatim, wait(NOMINATIM_HEAD_START_MS)]);
+  if (!answers.some(fits)) {
+    const ors = apiKey ? collect(variants.map((variant) => searchOrs({
+      text: variant, limit: EXACT_COUNT, apiKey, timeout: EXACT_TIMEOUT_MS,
+    })), (failure) => {
+      error = failure;
+      console.warn("[geocode] no exact address from ORS:", failure.message);
+    }) : null;
+    const end = await Promise.race([foundAll, Promise.all([nominatim, ors]), deadline]);
+    if (end === "late") error ||= new Error("The search for the address took too long.");
   }
+  timers.forEach(clearTimeout);
+
+  const [house] = answers.filter(fits)
+    .sort((a, b) => countNumbers(query, b.name) - countNumbers(query, a.name));
+  return { house: house || null, answers, error };
 }
 
 /**
@@ -481,12 +509,16 @@ async function geocodePolishAddress({
   // Public Nominatim explicitly prohibits autocomplete. Never use it as a
   // fallback for suggestions, including when Pelias fails or returns no rows.
   if (autocomplete) return suggestions.slice(0, limit);
-  if (suggestions.length === 0) return searchExactly(text, limit, orsApiKey);
-  const exact = await findHouseNumber(text, suggestions[0], orsApiKey);
-  return (exact ? [exact, ...suggestions] : suggestions).slice(0, limit);
+  if (suggestions.length === 0 && !parseQuery(text).some(isNumber)) return searchExactly(text, limit, orsApiKey);
+  const { house, answers, error } = await findHouseNumber(text, suggestions[0], orsApiKey);
+  if (suggestions.length === 0) {
+    if (answers.length === 0 && error) throw error;
+    return mergeResults([house && { ...house, priority: -1 }, answers], limit);
+  }
+  return (house ? [house, ...suggestions] : suggestions).slice(0, limit);
 }
 
-/** Only for a submitted text: Nominatim with query variants, then ORS. */
+/** Only for a submitted text without a number: Nominatim with query variants, then ORS. */
 async function searchExactly(address, limit, orsApiKey) {
   const variants = expandQueryVariants(address);
   const primary = variants[0];
