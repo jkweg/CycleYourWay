@@ -24,6 +24,25 @@ const lineBox = (path: Locator) => path.evaluate((element: SVGPathElement) => {
   return { x: frame.x + box.x - view.x, y: frame.y + box.y - view.y, width: box.width, height: box.height }
 })
 
+/** Kadr mapy bez patrzenia na linię: środek i zoom (z elementu, na którym zapisuje je Leaflet), przesunięcie, znaczniki. */
+const frame = (page: Page) => map(page).evaluate(area => {
+  const transform = (name: string) => area.querySelector<HTMLElement>(name)!.style.transform
+  return {
+    centre: transform('.leaflet-proxy').replace(/ scale.*/, ''),
+    zoom: 1 + Math.log2(Number(/scale\((.+)\)/.exec(transform('.leaflet-proxy'))![1])),
+    pane: transform('.leaflet-map-pane'),
+    markers: [...area.querySelectorAll('.leaflet-marker-icon')].map(marker => {
+      const { x, y } = marker.getBoundingClientRect()
+      return [Math.round(x), Math.round(y)]
+    }),
+  }
+})
+
+/** Pomiary do komunikatu błędu: WebKit działa tylko w CI, więc jeden przebieg ma dać odpowiedź. */
+const measures = async (page: Page, path: Locator) => JSON.stringify({
+  frame: await frame(page), line: await lineBox(path), outline: await path.boundingBox(),
+})
+
 /** Ile pikseli trasy wystaje poza widoczną część mapy (na telefonie dół zasłania panel). */
 async function hiddenPixels(page: Page, mobile: boolean) {
   const route = (await line(page).boundingBox())!
@@ -164,21 +183,26 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
   const middle = async () => { const box = await lineBox(line(page)); return box.y + box.height / 2 }
   const above = await middle()
+  const { zoom } = await frame(page)
+  const fitted = await measures(page, line(page))
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await expect.poll(middle).toBeGreaterThan(above + 50)
   await page.getByRole('button', { name: /^Pokaż panel/ }).click()
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
-  await expect.poll(middle).toBeCloseTo(above, 0)
+  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0)
+  await expect.poll(async () => (await frame(page)).zoom).toBe(zoom)
+  await expect.poll(middle, `${fitted} → ${await measures(page, line(page))}`).toBeCloseTo(above, 0)
 
   await dragMap(page, 140)
-  const moved = await lineBox(line(page))
-  expect(moved.y + moved.height / 2).toBeCloseTo(above + 140, 0)
+  expect(await middle()).toBeCloseTo(above + 140, 0)
+  const moved = await frame(page)
+  const before = await measures(page, line(page))
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await page.waitForTimeout(700)
-  expect(await lineBox(line(page))).toEqual(moved)
+  expect(await frame(page), `${before} → ${await measures(page, line(page))}`).toEqual(moved)
   await page.getByRole('button', { name: /^Pokaż panel/ }).click()
   await page.waitForTimeout(700)
-  expect(await lineBox(line(page))).toEqual(moved)
+  expect(await frame(page), `${before} → ${await measures(page, line(page))}`).toEqual(moved)
 })
 
 // Na tyle długa, że dopasowanie z widoku całej Polski jest animowane.
@@ -229,7 +253,7 @@ for (const moment of ['czekania na', 'animacji'] as const) {
       await page.goto('/?share=11111111-1111-4111-8111-111111111111')
       await page.waitForFunction(() => 'moved' in window)
       await page.waitForTimeout(900)
-      const [route, area] = [(await line(page).boundingBox())!, (await map(page).boundingBox())!]
+      const [route, area] = [await lineBox(line(page)), (await map(page).boundingBox())!]
       if (moment === 'czekania na') {
         // Użytkownik był pierwszy: zostaje widok całej Polski z małą trasą.
         expect(route.height).toBeLessThan(100)
@@ -276,15 +300,12 @@ test('dołączone warianty nie cofają ruchu mapy, a wybrany wariant i nowa tras
 
   await dragMap(page, 140)
   const chosen = page.locator('.leaflet-overlay-pane path[stroke="#ee5a36"]')
-  const middle = async () => {
-    const [route, area] = [await lineBox(chosen), (await map(page).boundingBox())!]
-    return { height: Math.round(route.height), y: Math.round(route.y + route.height / 2 - area.y - area.height / 2) }
-  }
-  const moved = await middle()
+  const moved = await frame(page)
+  const before = await measures(page, chosen)
   release()
   await expect(line(page)).toHaveCount(2)
   await page.waitForTimeout(700)
-  expect(await middle()).toEqual(moved)
+  expect(await frame(page), `${before} → ${await measures(page, chosen)}`).toEqual(moved)
 
   const variant = isMobile
     ? page.getByRole('radio', { name: /^3,3 km/ })
