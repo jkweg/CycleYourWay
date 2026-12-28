@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test'
-import { end, start, test } from './mocks'
+import { end, mockNetwork, start, test } from './mocks'
 
 const SUPABASE = 'https://supabase.invalid'
 const SHARE = '/?share=11111111-1111-4111-8111-111111111111'
@@ -163,19 +163,20 @@ test.describe('udostępniony link', () => {
 test.describe('zapis trasy', () => {
   type Row = {
     id: string; name: string; mode?: string; tags?: string[]; distance_km?: number; is_favorite?: boolean
-    geojson?: { saved_at?: number }
+    geojson?: Record<string, unknown>
   }
 
   /**
    * Baza na atrapie: `answer` decyduje, co przeglądarka dostanie po zapisaniu wiersza,
-   * a `arrive` zatrzymuje zapis w drodze, zanim baza go zobaczy.
+   * a `arrive` zatrzymuje zapis w drodze, zanim baza go zobaczy. Z `lost` nadpisanie dochodzi,
+   * ale ginie odpowiedź. Te same `rows` na dwóch stronach to jedno konto na dwóch urządzeniach.
    */
   async function signIn(
     page: Page,
     answer: (route: Route, attempt: number) => unknown = () => false,
     arrive: (method: string) => unknown = () => undefined,
+    rows = new Map<string, Row>(),
   ) {
-    const rows = new Map<string, Row>()
     let attempts = 0
     await page.route(SUPABASE + '/**', async route => {
       const request = route.request()
@@ -187,15 +188,16 @@ test.describe('zapis trasy', () => {
       if (pathname !== '/rest/v1/saved_routes') return reply([])
       if (request.method() === 'GET') return reply([...rows.values()])
       const row = request.postDataJSON()
-      await arrive(request.method())
+      const fate = await arrive(request.method())
       if (request.method() === 'PATCH') {
         const params = new URL(request.url()).searchParams
         const id = params.get('id')!.replace('eq.', '')
-        const mark = rows.get(id)?.geojson?.saved_at
-        const condition = params.get('geojson->saved_at')
-        const allowed = !condition || (condition === 'is.null' ? !mark : Number(mark) < Number(condition.replace('lt.', '')))
+        const mark = rows.get(id)?.geojson?.save_id
+        const allowed = params.getAll('geojson->>save_id').every(condition =>
+          condition === 'is.null' ? !mark : condition.replace(/^in\.\(|\)$/g, '').split(',').includes(String(mark)))
         if (!rows.has(id) || !allowed) return reply([])
         rows.set(id, { ...rows.get(id)!, ...row })
+        if (fate === 'lost') return route.abort('connectionreset')
         return reply([rows.get(id)])
       }
       // Bez id nadaje je baza, tak jak gen_random_uuid().
@@ -294,6 +296,10 @@ test.describe('zapis trasy', () => {
       await button(page, 'Wstecz').click()
       await button(page, 'Wstecz').click()
     }
+    await pickLoop(page, isMobile)
+  }
+
+  async function pickLoop(page: Page, isMobile: boolean) {
     await button(page, /^Zapisane/).first().click()
     await page.getByRole('listitem').filter({ hasText: 'Moja pętla' }).getByRole('button', { name: 'Pokaż' }).click()
     await expect(distance(page, isMobile, /^20[.,]2/)).toBeVisible()
@@ -550,6 +556,99 @@ test.describe('zapis trasy', () => {
     release()
     await settle(page)
     expect([...rows.values()].map(row => [row.name, row.distance_km])).toEqual([['Nowsza', 1.8]])
+  })
+
+  test('nadpisanie doszło, ale odpowiedź zginęła: ponowienie i następny zapis przechodzą', async ({ page, isMobile }) => {
+    let patches = 0
+    const rows = await signIn(page, undefined, method => method === 'PATCH' && (patches += 1) === 1 ? 'lost' : undefined)
+    const dialog = await savedWithVariants(page, isMobile)
+    await overwrite(page, dialog, 'Pierwsza')
+    await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    expect([...rows.values()].map(row => row.name)).toEqual(['Pierwsza'])
+    await dialog.getByLabel('Nazwa trasy').fill('Druga')
+    await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => row.name)).toEqual(['Druga'])
+    if (!isMobile) return
+    await overwrite(page, dialog, 'Trzecia')
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => row.name)).toEqual(['Trzecia'])
+  })
+
+  for (const [clock, hours] of [['spieszy się', 1], ['spóźnia się', -1]] as const) {
+    test(`zapis z urządzenia, którego zegar ${clock} o godzinę, nie cofa nowszego z innego`, async ({ page, isMobile, browser, baseURL }) => {
+      test.skip(!isMobile, 'wczytaną trasę zapisuje się ponownie na telefonie')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.clock.install({ time: Date.now() + hours * 3_600_000 })
+      const { opened, release } = gate()
+      let patches = 0
+      const rows = await signIn(page, undefined, method => method === 'PATCH' && (patches += 1) === 1 ? opened : undefined)
+      rows.set(loopRow.id, loopRow)
+      const dialog = page.getByRole('dialog', { name: 'Zapisz trasę' })
+      await planRoute(page, isMobile)
+      await openLoop(page, isMobile)
+      await overwrite(page, dialog, 'Urządzenie A')
+      await expect.poll(() => patches).toBe(1)
+      await page.clock.runFor(21_000)
+      await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+
+      const other = await browser.newPage()
+      const unexpected = await mockNetwork(other, baseURL)
+      await signIn(other, undefined, undefined, rows)
+      const otherDialog = other.getByRole('dialog', { name: 'Zapisz trasę' })
+      await openPlanner(other)
+      await pickLoop(other, isMobile)
+      await overwrite(other, otherDialog, 'Urządzenie B')
+      await expect(otherDialog).toBeHidden()
+      release()
+      await settle(other)
+      expect(rows.get(loopRow.id)?.name).toBe('Urządzenie B')
+      expect(unexpected).toEqual([])
+      await other.close()
+
+      // A dowiaduje się o konflikcie, a jego praca zostaje na ekranie.
+      await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+      await expect(dialog.getByRole('alert')).toContainText('zmieniła się w innym miejscu')
+      await expect(dialog.getByLabel('Nazwa trasy')).toHaveValue('Urządzenie A')
+      expect(rows.get(loopRow.id)?.name).toBe('Urządzenie B')
+      await dialog.getByRole('button', { name: 'Zapisz jako nową' }).click()
+      await expect(dialog).toBeHidden()
+      expect([...rows.values()].map(row => row.name)).toEqual(['Urządzenie B', 'Urządzenie A'])
+    })
+  }
+
+  test('nowa trasa zmieniona w innym miejscu po zgubionej odpowiedzi zapisuje się osobno', async ({ page, isMobile }) => {
+    const rows = await signIn(page, (route, attempt) => attempt === 1 ? route.abort('connectionreset') : false)
+    const dialog = await openSave(page, isMobile)
+    await dialog.getByLabel('Nazwa trasy').fill('Stąd')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('nie wiemy, czy trasa się zapisała')
+    const [saved] = rows.values()
+    rows.set(saved.id, { ...saved, name: 'Stamtąd', geojson: { ...saved.geojson, save_id: crypto.randomUUID() } })
+    await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await expect(dialog.getByRole('alert')).toContainText('zmieniła się w innym miejscu')
+    await dialog.getByRole('button', { name: 'Spróbuj ponownie' }).click()
+    await expect(dialog).toBeHidden()
+    expect([...rows.values()].map(row => row.name)).toEqual(['Stamtąd', 'Stąd'])
+  })
+
+  test('zapisana trasa nie zdradza czasu zapisu, a każdy zapis ma nowy losowy znacznik', async ({ page, isMobile }) => {
+    const rows = await signIn(page)
+    const dialog = await savedWithVariants(page, isMobile)
+    const [first] = rows.values()
+    await overwrite(page, dialog, 'Druga')
+    await expect(dialog).toBeHidden()
+    const [second] = rows.values()
+    for (const { geojson: stored } of [first, second]) {
+      expect(stored).toEqual({
+        type: 'FeatureCollection',
+        features: expect.any(Array),
+        save_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+      })
+      // Żadnej liczby wielkości dzisiejszej daty w sekundach ani milisekundach, żadnej daty słownie.
+      expect(JSON.stringify(stored!.features)).not.toMatch(/\b1[789]\d{8}(\d{3})?\b|\d{4}-\d\d-\d\dT/)
+    }
+    expect(second.geojson!.save_id).not.toBe(first.geojson!.save_id)
   })
 
   test('nowa trasa przyjęta po limicie czasu nie robi kopii, także po zmianie wariantu', async ({ page, isMobile }) => {

@@ -37,7 +37,7 @@ import {
   summarizeRouteSurfaces,
 } from './lib/routeStats'
 import { createViaStop, isMissingColumnError, routeCenter } from './lib/plannerHelpers'
-import { getSignedInUser, insertSavedRoute, updateSavedRoute } from './lib/routeSave'
+import { getSignedInUser, insertSavedRoute, RouteChangedError, updateSavedRoute } from './lib/routeSave'
 import { pushAddressHistory } from './lib/addressHistory'
 import { isUuid } from './lib/shareLinks'
 import { isNetworkError, ROUTE_TIMEOUT_MESSAGE, toUserMessage } from './lib/userMessages'
@@ -904,6 +904,18 @@ function App() {
     return save
   }
 
+  const insertRoute = async (save, feature, payload) => {
+    try {
+      const saved = await insertSavedRoute(save.id, save.userId, payload)
+      unconfirmedSavesRef.current.delete(feature)
+      return saved
+    } catch (insertError) {
+      // The first attempt did arrive and was changed elsewhere since. The next save is a new route.
+      if (insertError instanceof RouteChangedError) unconfirmedSavesRef.current.delete(feature)
+      throw insertError
+    }
+  }
+
   const handleSaveRouteConfirm = async (routeDraft, saveMode = 'insert') => {
     if (isSavingRoute) return
     const draft =
@@ -968,21 +980,27 @@ function App() {
 
       let saved
       if (shouldUpdate) {
-        saved = await updateSavedRoute(loadedSavedRouteId, authUser.id, payload, routeGeoJson.saved_at)
+        saved = await updateSavedRoute(loadedSavedRouteId, authUser.id, payload, loadedSavedRoute.saveId)
       } else {
         const save = getUnconfirmedSave(authUser.id, selected)
         save.details = { name: payload.name, tags: payload.tags, is_favorite: payload.is_favorite }
-        saved = await insertSavedRoute(save.id, authUser.id, payload)
-        unconfirmedSavesRef.current.delete(selected)
+        saved = await insertRoute(save, selected, payload)
       }
 
       setSaveSuccessMessage(`${shouldUpdate ? 'Zaktualizowano' : 'Zapisano'} trasę „${payload.name}”.`)
       setSavedRoutesRefreshKey((current) => current + 1)
-      const savedRoute = { id: saved.id, name: payload.name, tags: payload.tags, isFavorite: payload.is_favorite }
+      const savedRoute = {
+        id: saved.id,
+        saveId: saved.saveId,
+        name: payload.name,
+        tags: payload.tags,
+        isFavorite: payload.is_favorite,
+      }
       // The user moved on to another route: this one is saved, but what they see now stays.
       if (planVersion !== planVersionRef.current) {
         // Another variant of the overwritten route still belongs to it and to its new details.
-        setLoadedSavedRoute((current) => (current?.id === saved.id ? savedRoute : current))
+        // Opened again meanwhile, it may be an older version, so it keeps its own version id.
+        setLoadedSavedRoute((current) => (shouldUpdate && current === loadedSavedRoute ? savedRoute : current))
         return
       }
 
@@ -1056,6 +1074,7 @@ function App() {
 
     setLoadedSavedRoute({
       id: savedRoute.id,
+      saveId: geojson.save_id,
       name: savedRoute.name,
       tags: savedRoute.tags,
       isFavorite: savedRoute.isFavorite,
@@ -1206,7 +1225,7 @@ function App() {
         )
 
         const save = getUnconfirmedSave(authUser.id, selected)
-        const saved = await insertSavedRoute(save.id, authUser.id, {
+        const saved = await insertRoute(save, selected, {
           name: autoName,
           ...save.details,
           mode: routeMode,
@@ -1214,7 +1233,6 @@ function App() {
           distance_km: summary ? Math.round((summary.distanceMeters / 1000) * 100) / 100 : null,
           duration_seconds: summary ? Math.round(summary.durationSeconds) : null,
         })
-        unconfirmedSavesRef.current.delete(selected)
         routeId = saved.id
         routeName = saved.name
 
@@ -1222,6 +1240,7 @@ function App() {
           startNewPlan()
           setLoadedSavedRoute({
             id: routeId,
+            saveId: saved.saveId,
             name: routeName,
             tags: save.details?.tags,
             isFavorite: save.details?.is_favorite,

@@ -1,4 +1,4 @@
-import { expect, test as base } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
 
 export const start = { lat: 49.3, lng: 19.95 }
 export const halfway = { lat: 49.295, lng: 19.951 }
@@ -30,36 +30,43 @@ function routeData(loop: boolean) {
   }
 }
 
+/** Atrapy sieci dla jednego urządzenia. Zwraca błędy strony i zapytania, których nie powinno być. */
+export async function mockNetwork(page: Page, baseURL?: string) {
+  const context = page.context()
+  const unexpected: string[] = []
+  page.on('pageerror', error => unexpected.push(error.stack ?? error.message))
+  await context.routeWebSocket('**/*', socket => socket.close())
+  await context.route('**/*', async (route, request) => {
+    const { origin, pathname, searchParams } = new URL(request.url())
+    const method = request.method()
+    if (origin === baseURL && method === 'GET' && !pathname.startsWith('/api/')) return route.continue()
+    if (origin === 'https://tiles.invalid' && method === 'GET') {
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
+      })
+    }
+    if (origin === 'https://api.invalid') {
+      if (pathname === '/api/geocode' && method === 'GET') {
+        const results = places.filter(place => place.name === searchParams.get('address'))
+        return route.fulfill({ json: { results } })
+      }
+      if (pathname === '/api/reverse' && method === 'GET') return route.fulfill({ json: { result: places[0] } })
+      if (method === 'POST' && ['/api/loop', '/api/route'].includes(pathname)) {
+        return route.fulfill({ json: routeData(pathname === '/api/loop') })
+      }
+    }
+    // Gość nie powinien zapisywać danych ani kontaktować się z innymi usługami.
+    unexpected.push(method + ' ' + origin + pathname)
+    if (origin === 'https://supabase.invalid') return route.fulfill({ status: 401, json: { error: 'guest' } })
+    return route.abort()
+  })
+  return unexpected
+}
+
 export const test = base.extend({
-  page: async ({ page, context, baseURL }, run) => {
-    const unexpected: string[] = []
-    page.on('pageerror', error => unexpected.push(error.stack ?? error.message))
-    await context.routeWebSocket('**/*', socket => socket.close())
-    await context.route('**/*', async (route, request) => {
-      const { origin, pathname, searchParams } = new URL(request.url())
-      const method = request.method()
-      if (origin === baseURL && method === 'GET' && !pathname.startsWith('/api/')) return route.continue()
-      if (origin === 'https://tiles.invalid' && method === 'GET') {
-        return route.fulfill({
-          contentType: 'image/svg+xml',
-          body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
-        })
-      }
-      if (origin === 'https://api.invalid') {
-        if (pathname === '/api/geocode' && method === 'GET') {
-          const results = places.filter(place => place.name === searchParams.get('address'))
-          return route.fulfill({ json: { results } })
-        }
-        if (pathname === '/api/reverse' && method === 'GET') return route.fulfill({ json: { result: places[0] } })
-        if (method === 'POST' && ['/api/loop', '/api/route'].includes(pathname)) {
-          return route.fulfill({ json: routeData(pathname === '/api/loop') })
-        }
-      }
-      // Gość nie powinien zapisywać danych ani kontaktować się z innymi usługami.
-      unexpected.push(method + ' ' + origin + pathname)
-      if (origin === 'https://supabase.invalid') return route.fulfill({ status: 401, json: { error: 'guest' } })
-      return route.abort()
-    })
+  page: async ({ page, baseURL }, run) => {
+    const unexpected = await mockNetwork(page, baseURL)
     await run(page)
     expect(unexpected).toEqual([])
   },
