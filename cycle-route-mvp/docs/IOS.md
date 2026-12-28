@@ -67,7 +67,25 @@ Wielkość pracy: **S** do ok. 100 linii, **M** 100–400 linii, **L** więcej n
 
 **Co jest już gotowe:** usuwanie konta w aplikacji (`src/components/ProfileModal.jsx:405-430`), wolne miejsce na wcięcie ekranu (`viewport-fit=cover`), grafiki ikon i ekranu startowego w `assets/`, a w domyślnych ustawieniach serwera adres aplikacji iOS (`backend/server.js:68-90`). Jeśli na produkcji ustawiono `ALLOWED_ORIGINS`, zastępuje ono te domyślne i trzeba tam dopisać `capacitor://localhost`. Tej wartości nie sprawdzaliśmy.
 
-## 4. I2: gotowy opis zadania
+## 4. I2: opis zadania i próba na iPhonie
+
+Kod I2 jest gotowy i sprawdzony testami, ale jeszcze nie na prawdziwym iPhonie. Dalsza część rozdziału opisuje stan sprzed zmiany. Jedna różnica: gdy Safari odrzuci prośbę o kompas z braku dotknięcia, `requestCompassPermission()` zwraca `needs-tap` i wtedy widać przycisk „Włącz kompas”.
+
+### Próba na iPhonie w Safari
+
+Najlepiej na dworze. Przy każdym kroku zapisz „tak” albo „nie”.
+
+1. Otwórz stronę w Safari i wyznacz krótką trasę od miejsca, w którym stoisz. **Widać trasę na mapie.**
+2. Dotknij „Jedź” i zgódź się na ruch oraz lokalizację. **Pojawia się ekran jazdy z napisem „GPS”.**
+3. Stój i obracaj się z telefonem w dłoni. **Strzałka na mapie obraca się razem z Tobą.** Sprawdź też z telefonem trzymanym poziomo.
+4. Wyłącz tryb cichy i dotknij przekreślonego głośnika. **Telefon mówi „Komunikaty głosowe włączone”.**
+5. Przejdź kawałek trasy do pierwszego skrętu. **Kropka idzie za Tobą, a głos zapowiada skręt.**
+6. Zostaw telefon na 5 minut bez dotykania. **Ekran nie gaśnie.**
+7. Przejdź do innej aplikacji na minutę i wróć. **Położenie znów się zmienia, a ekran nadal nie gaśnie.** Droga z tej minuty może się nie zapisać: Safari działa tylko na wierzchu.
+8. Zamknij kartę i otwórz stronę ponownie. **Widać „Jazda wstrzymana”.** Dotknij „Wznów jazdę” i przejdź kawałek. **Położenie znów się zmienia.** Może brakować ostatnich 10 sekund śladu.
+9. Zakończ jazdę, zamknij całe Safari, zacznij nową jazdę i nie zgódź się na ruch. **Jazda działa, a strzałka pokazuje kierunek dopiero, gdy idziesz.**
+
+### Opis zadania
 
 **Cel:** jazda w Safari na iPhonie ma kompas, głos i niewygaszany ekran. Android działa jak dotąd.
 

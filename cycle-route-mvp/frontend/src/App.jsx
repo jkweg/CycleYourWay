@@ -15,6 +15,7 @@ import { haversineMeters } from './lib/navigation'
 import { getAppOrigin } from './lib/appOrigin'
 import { isNativePlatform } from './lib/platform'
 import { getCurrentPosition, hasLocationPermission } from './lib/location'
+import { requestCompassPermission } from './lib/compass'
 import { parseDeepLinkParams, registerAppUrlListener } from './lib/deepLinks'
 import { registerBackButton } from './lib/backButton'
 import { setSystemBarsTone } from './lib/systemBars'
@@ -1173,6 +1174,7 @@ function App() {
       setError('Najpierw wyznacz trasę, aby rozpocząć nawigację.')
       return
     }
+    void requestCompassPermission()
     await startRideWithFeature({
       feature: selectedFeature,
       name: currentRouteName,
@@ -1271,6 +1273,7 @@ function App() {
       setError('Zapisana trasa nie zawiera danych do nawigacji.')
       return
     }
+    void requestCompassPermission()
     await startRideWithFeature({
       feature,
       name: savedRoute.name || (savedRoute.mode === 'Loop' ? 'Pętla treningowa' : 'Trasa A → B'),

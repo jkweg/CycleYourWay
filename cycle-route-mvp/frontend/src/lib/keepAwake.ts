@@ -23,22 +23,30 @@ export async function keepAwake(): Promise<ReleaseAwake> {
   if (!navigator.wakeLock?.request) return () => undefined
 
   let wakeLock: WakeLockSentinel | null = null
+  let requesting = false
+  let stopped = false
   const request = async () => {
+    if (stopped || requesting || document.visibilityState !== 'visible' || (wakeLock && !wakeLock.released)) return
+    requesting = true
     try {
       wakeLock = await navigator.wakeLock.request('screen')
+      if (stopped) await wakeLock.release()
     } catch {
-      wakeLock = null
+      // Low battery, or the browser wants a tap first: the next tap or return tries again.
+    } finally {
+      requesting = false
     }
   }
+  const retry = () => void request()
   await request()
-
-  const onVisibility = () => {
-    if (document.visibilityState === 'visible') void request()
-  }
-  document.addEventListener('visibilitychange', onVisibility)
+  // The browser drops the lock whenever the page is hidden.
+  document.addEventListener('visibilitychange', retry)
+  document.addEventListener('click', retry, true)
 
   return () => {
-    document.removeEventListener('visibilitychange', onVisibility)
+    stopped = true
+    document.removeEventListener('visibilitychange', retry)
+    document.removeEventListener('click', retry, true)
     void wakeLock?.release?.().catch(() => undefined)
   }
 }
