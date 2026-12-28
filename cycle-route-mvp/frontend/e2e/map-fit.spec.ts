@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import { end, start, test } from './mocks'
 
 const shared = {
@@ -16,6 +16,13 @@ const id = '33333333-3333-4333-8333-333333333333'
 const user = { id: '22222222-2222-4222-8222-222222222222', email: 'test@example.com', aud: 'authenticated' }
 const map = (page: Page) => page.locator('.leaflet-container')
 const line = (page: Page) => page.locator('.leaflet-overlay-pane path[fill="none"]')
+
+/** Położenie samej linii. Ramka z obrysem zmienia się w WebKit, gdy trasa się rysuje, choć mapa stoi. */
+const lineBox = (path: Locator) => path.evaluate((element: SVGPathElement) => {
+  const svg = element.ownerSVGElement!
+  const [frame, view, box] = [svg.getBoundingClientRect(), svg.viewBox.baseVal, element.getBBox()]
+  return { x: frame.x + box.x - view.x, y: frame.y + box.y - view.y, width: box.width, height: box.height }
+})
 
 /** Ile pikseli trasy wystaje poza widoczną część mapy (na telefonie dół zasłania panel). */
 async function hiddenPixels(page: Page, mobile: boolean) {
@@ -155,7 +162,7 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await openSharedRoute(page)
   // Bez wcześniejszego ruchu trasa dopasowuje się do miejsca nad panelem.
   await expect.poll(() => hiddenPixels(page, true)).toBe(0)
-  const middle = async () => { const box = (await line(page).boundingBox())!; return box.y + box.height / 2 }
+  const middle = async () => { const box = await lineBox(line(page)); return box.y + box.height / 2 }
   const above = await middle()
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await expect.poll(middle).toBeGreaterThan(above + 50)
@@ -164,13 +171,14 @@ test('zwinięcie i rozwinięcie panelu nie cofa ruchu mapy', async ({ page, isMo
   await expect.poll(middle).toBeCloseTo(above, 0)
 
   await dragMap(page, 140)
-  const moved = await line(page).boundingBox()
+  const moved = await lineBox(line(page))
+  expect(moved.y + moved.height / 2).toBeCloseTo(above + 140, 0)
   await page.getByRole('button', { name: 'Zwiń panel' }).click()
   await page.waitForTimeout(700)
-  expect(await line(page).boundingBox()).toEqual(moved)
+  expect(await lineBox(line(page))).toEqual(moved)
   await page.getByRole('button', { name: /^Pokaż panel/ }).click()
   await page.waitForTimeout(700)
-  expect(await line(page).boundingBox()).toEqual(moved)
+  expect(await lineBox(line(page))).toEqual(moved)
 })
 
 // Na tyle długa, że dopasowanie z widoku całej Polski jest animowane.
@@ -188,7 +196,7 @@ for (const moment of ['czekania na', 'animacji'] as const) {
       test.skip(isMobile, 'klawiatura i mysz są na komputerze')
       // Ruch wykonuje sama strona, bo na trafienie w dopasowanie jest ok. 0,3 s.
       await page.addInitScript(({ animated, key }) => {
-                const act = (area: HTMLElement) => {
+        const act = (area: HTMLElement) => {
           Object.assign(window, { moved: true })
           if (key) {
             area.focus({ preventScroll: true })
@@ -269,7 +277,7 @@ test('dołączone warianty nie cofają ruchu mapy, a wybrany wariant i nowa tras
   await dragMap(page, 140)
   const chosen = page.locator('.leaflet-overlay-pane path[stroke="#ee5a36"]')
   const middle = async () => {
-    const [route, area] = [(await chosen.boundingBox())!, (await map(page).boundingBox())!]
+    const [route, area] = [await lineBox(chosen), (await map(page).boundingBox())!]
     return { height: Math.round(route.height), y: Math.round(route.y + route.height / 2 - area.y - area.height / 2) }
   }
   const moved = await middle()
