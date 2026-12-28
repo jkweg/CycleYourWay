@@ -1,32 +1,63 @@
 import { useEffect, useRef, useState } from 'react'
-import { BikeShapes, BrandMark } from './brand/BikeGlyph'
-import { Contours } from './ui/ornaments'
+import bush from '../assets/planer/k-jagody.webp'
+import grass from '../assets/planer/k-trawa.webp'
+import cloudOne from '../assets/landing/cloud-1.avif'
+import cloudTwo from '../assets/landing/cloud-2.avif'
+import cyclist from '../assets/landing/cyclist-small.avif'
 import { prefersReducedMotion } from '../lib/intro'
-import { BIKE_SIZE, easeInOutCubic, placeOnPath } from '../lib/routeMotion'
+import { easeInOutCubic, rideAlong } from '../lib/routeMotion'
+import './loading-screen.css'
 
-// First-run intro ("atlas trasy"). The route line is the progress bar: it draws
-// as the app loads and the bike rides on its tip. Shown once per device (Root).
+// First-run intro in the look of the landing page. The route line is the progress bar: it draws
+// as the app loads and the cyclist rides on its tip. Shown once per device (Root).
 const MIN_MS = 2600
 const FINISH_MS = 450
 const EXIT_MS = 720
 const WAITING_CAP = 0.92
-const PATH_START = 0.06
-const PATH_PARKED = 0.8
 
-const ROUTES = {
+// `route` runs from edge to edge. `start` and `parked` are the cyclist's places on it (0..1)
+// at the beginning and while the page is still loading; the finish takes them out of the view.
+// `strokes` are light and dark touches of a brush, `rider` is the width of the picture in the units of the view box.
+const SCENES = {
   wide: {
-    viewBox: '0 0 1440 300',
-    d: 'M -110 196 C 60 196 220 96 380 112 S 600 236 760 196 S 980 70 1120 100 S 1340 220 1550 150',
-    waypoints: [[380, 112], [760, 196], [1120, 100]],
-    bikeScale: 0.95,
+    width: 1440,
+    height: 260,
+    hill: 'M 0 96 C 170 34 330 28 520 78 S 900 150 1090 86 S 1330 20 1440 44 V 260 H 0 Z',
+    meadow: 'M 0 116 C 150 92 300 176 520 176 S 860 118 1060 134 S 1310 112 1440 70 V 260 H 0 Z',
+    front: 'M 0 214 C 240 196 420 244 720 240 S 1230 196 1440 212 V 261 H 0 Z',
+    route: 'M -260 150 C -120 128 60 124 180 154 S 380 202 540 200 S 860 146 1050 160 S 1300 138 1450 94 S 1640 50 1740 50',
+    strokes: [
+      ['#d3e39b', 'M 150 74 Q 290 42 420 70 M 210 96 Q 300 78 370 92 M 1150 88 Q 1250 48 1370 52'],
+      ['#b1c567', 'M 60 128 Q 130 122 210 148 M 760 158 Q 860 138 960 138'],
+      ['#8fa648', 'M 270 214 Q 420 228 560 224 M 820 210 Q 940 194 1080 192 M 230 192 Q 270 204 320 208'],
+    ],
+    rider: 232,
+    start: 0.08,
+    parked: 0.72,
   },
-  narrow: {
-    viewBox: '0 0 390 220',
-    d: 'M -70 160 C 70 160 100 60 180 70 S 290 200 460 110',
-    waypoints: [[180, 70]],
-    bikeScale: 0.72,
+  upright: {
+    width: 390,
+    height: 230,
+    hill: 'M 0 92 C 60 58 110 52 170 82 S 300 124 390 62 V 230 H 0 Z',
+    meadow: 'M 0 112 C 60 100 100 150 180 150 S 310 126 390 92 V 230 H 0 Z',
+    front: 'M 0 198 C 70 184 130 214 205 210 S 330 184 390 196 V 231 H 0 Z',
+    route: 'M -180 146 C -100 124 -20 118 40 138 S 120 174 190 172 S 320 146 400 116 S 520 80 590 80',
+    strokes: [
+      ['#d3e39b', 'M 50 76 Q 100 58 150 80 M 296 116 Q 336 106 366 90'],
+      ['#b1c567', 'M 24 118 Q 56 114 92 134 M 250 144 Q 300 134 340 118'],
+      ['#8fa648', 'M 110 182 Q 160 194 214 190 M 240 178 Q 270 176 296 168'],
+    ],
+    rider: 152,
+    start: 0.17,
+    parked: 0.6,
   },
 }
+const UPRIGHT = '(max-aspect-ratio: 3/4)'
+
+// Where the wheels of cyclist-small.avif (480 × 440) touch the ground, as parts of its width and height.
+const REAR_WHEEL = 0.203
+const FRONT_WHEEL = 0.794
+const GROUND = 0.99
 
 function pageReady() {
   const loaded =
@@ -37,61 +68,80 @@ function pageReady() {
   return Promise.all([loaded, fonts.catch(() => undefined)])
 }
 
+/** A picture that shows softly once it is here. Its place is set in CSS, so nothing moves. */
+function Picture({ className, ...rest }) {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <img
+      alt=""
+      decoding="async"
+      draggable={false}
+      onLoad={() => setLoaded(true)}
+      className={`${className} ${loaded ? 'is-loaded' : ''}`}
+      {...rest}
+    />
+  )
+}
+
+function useUpright() {
+  const [upright, setUpright] = useState(() => window.matchMedia?.(UPRIGHT).matches ?? false)
+  useEffect(() => {
+    const query = window.matchMedia?.(UPRIGHT)
+    const update = () => setUpright(query.matches)
+    query?.addEventListener?.('change', update)
+    return () => query?.removeEventListener?.('change', update)
+  }, [])
+  return upright
+}
+
 function LoadingScreen({ onComplete }) {
   const [percent, setPercent] = useState(0)
   const [exiting, setExiting] = useState(false)
-  const [narrow] = useState(() => window.matchMedia?.('(max-width: 640px)').matches ?? false)
+  const [still] = useState(prefersReducedMotion)
+  const scene = useUpright() ? SCENES.upright : SCENES.wide
   const pathRef = useRef(null)
-  const trailRef = useRef(null)
   const riderRef = useRef(null)
+  const trailRef = useRef(null)
+  const sceneRef = useRef(scene)
   const onCompleteRef = useRef(onComplete)
-  const route = narrow ? ROUTES.narrow : ROUTES.wide
 
   useEffect(() => {
     onCompleteRef.current = onComplete
-  }, [onComplete])
+    sceneRef.current = scene
+  }, [onComplete, scene])
 
   useEffect(() => {
-    const reduced = prefersReducedMotion()
-    const minMs = reduced ? 500 : MIN_MS
+    const minMs = still ? 500 : MIN_MS
     const started = performance.now()
     let ready = false
     let finishFrom = null
     let finishStart = 0
     let frame = 0
     let exitTimer = 0
-    let lastPercent = -1
 
     pageReady().then(() => {
       ready = true
     })
 
-    // The route starts and ends off-screen: while loading, the bike rides the
-    // visible stretch (START..PARKED); finishing carries it out of the frame.
-    const toPath = (p) =>
-      p <= WAITING_CAP
-        ? PATH_START + (PATH_PARKED - PATH_START) * (p / WAITING_CAP)
-        : PATH_PARKED + (1 - PATH_PARKED) * ((p - WAITING_CAP) / (1 - WAITING_CAP))
-
     const draw = (p) => {
-      if (pathRef.current) {
-        placeOnPath(pathRef.current, toPath(p), {
-          rider: riderRef.current,
-          trail: trailRef.current,
-          scale: route.bikeScale,
-          anchor: [BIKE_SIZE.width / 2, BIKE_SIZE.groundY],
-        })
+      const { start, parked, rider, width, height } = sceneRef.current
+      if (pathRef.current && riderRef.current && trailRef.current) {
+        // Reduced motion: the cyclist stands in the middle, only the number changes.
+        const waiting = still ? 0.6 : Math.min(1, p / WAITING_CAP)
+        const leaving = still ? 0 : Math.max(0, (p - WAITING_CAP) / (1 - WAITING_CAP))
+        const place = start + (parked - start) * waiting + (1 - parked) * leaving
+        const { x, y, angle, reached } = rideAlong(pathRef.current, place, (FRONT_WHEEL - REAR_WHEEL) * rider)
+        // The box is as large as the scene, so percents are the units of the view box.
+        riderRef.current.style.transform = `translate(${(100 * x) / width}%, ${(100 * y) / height}%)`
+        riderRef.current.style.setProperty('--tilt', `${angle}deg`)
+        trailRef.current.style.strokeDashoffset = String(1000 * (1 - reached))
       }
-      const next = Math.round(p * 100)
-      if (next !== lastPercent) {
-        lastPercent = next
-        setPercent(next)
-      }
+      setPercent(Math.round(p * 100))
     }
 
     const tick = (now) => {
       const elapsed = now - started
-      const waiting = easeInOutCubic(Math.min(1, elapsed / minMs)) * WAITING_CAP
+      const waiting = easeInOutCubic(Math.min(1, Math.max(0, elapsed) / minMs)) * WAITING_CAP
       if (ready && elapsed >= minMs && finishFrom === null) {
         finishFrom = waiting
         finishStart = now
@@ -115,138 +165,80 @@ function LoadingScreen({ onComplete }) {
       cancelAnimationFrame(frame)
       window.clearTimeout(exitTimer)
     }
-  }, [route])
+  }, [still])
 
   const skip = () => {
     setExiting(true)
     window.setTimeout(() => onCompleteRef.current?.(), EXIT_MS)
   }
 
+  const viewBox = `0 0 ${scene.width} ${scene.height}`
+
   return (
     <div
-      className={`intro-screen cyw-grain cyw-grain--dark fixed inset-0 z-[10000] flex flex-col overflow-hidden bg-ink text-vanilla ${
-        exiting ? 'intro-screen--exit cyw-paused' : ''
-      }`}
+      className={`intro-screen loading-screen ${exiting ? 'intro-screen--exit' : ''}`}
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-label="Ładowanie Cycle Your Way"
     >
-      <Contours dark />
+      <Picture className="ls-cloud ls-cloud--left" src={cloudOne} width="653" height="278" fetchPriority="low" />
+      <Picture className="ls-cloud ls-cloud--right" src={cloudTwo} width="494" height="236" fetchPriority="low" />
 
-      <header
-        className="relative flex items-center justify-between px-6 pb-4 sm:px-16"
-        style={{ paddingTop: 'max(2rem, calc(var(--safe-area-inset-top,env(safe-area-inset-top)) + 1rem))' }}
-      >
-        <div className="flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.22em] text-vanilla">
-          <BrandMark />
-          <span className="hidden sm:inline">Cycle Your Way</span>
-        </div>
-        <div className="flex items-center gap-2.5 text-sm text-vanilla/80">
-          <span className="cyw-breathe h-2 w-2 rounded-full bg-sage-light" />
-          Przygotowujemy mapę
-        </div>
-      </header>
-
-      <main className="relative flex flex-1 flex-col justify-center gap-4 px-7 sm:items-center sm:text-center">
-        <p className="cyw-rise text-xs font-semibold uppercase tracking-[0.32em] text-burnt-orange sm:text-sm">
-          Witaj w drodze
+      <div className="ls-words">
+        <p className="ls-title">
+          <span>Cycle</span> <span>Your Way</span>
         </p>
-        <h1 className="cyw-letters-go font-display text-[clamp(4rem,10vw,8rem)] leading-[0.98] text-vanilla">
-          <span className="sr-only">Cycle Your Way</span>
-          <span aria-hidden="true">
-            {[...'Cycle'].map((char, index) => (
-              <span key={`c${index}`} className="cyw-letter" style={{ '--i': index }}>
-                {char}
-              </span>
-            ))}{' '}
-            <br className="sm:hidden" />
-            {[...'Your'].map((char, index) => (
-              <span key={`y${index}`} className="cyw-letter" style={{ '--i': index + 5 }}>
-                {char}
-              </span>
-            ))}{' '}
-            <span className="text-burnt-orange">
-              {[...'Way'].map((char, index) => (
-                <span key={`w${index}`} className="cyw-letter" style={{ '--i': index + 9 }}>
-                  {char}
-                </span>
-              ))}
-            </span>
-          </span>
-        </h1>
-        <p className="cyw-rise cyw-rise--3 max-w-[32rem] text-[17px] leading-relaxed text-vanilla/80 sm:text-xl">
-          Planer i nawigacja rowerowa — trasa skrojona pod Twoje tempo.
-        </p>
-      </main>
-
-      <div className={`relative w-full ${narrow ? 'h-[200px]' : 'h-[clamp(180px,24vw,300px)]'}`}>
-        <svg
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
-          viewBox={route.viewBox}
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <path
-            d={route.d}
-            fill="none"
-            stroke="rgba(255,244,214,0.18)"
-            strokeWidth="3"
-            strokeDasharray="2 12"
-            strokeLinecap="round"
-          />
-          <path
-            ref={pathRef}
-            d={route.d}
-            fill="none"
-            stroke="none"
-          />
-          <path
-            ref={trailRef}
-            d={route.d}
-            pathLength="1000"
-            fill="none"
-            stroke="#ee5a36"
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeDasharray="1000"
-            strokeDashoffset="1000"
-          />
-          {route.waypoints.map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r="7" fill="#FFFFFF" stroke="#ee5a36" strokeWidth="3" />
-          ))}
-          <g ref={riderRef}>
-            <BikeShapes
-              tire="#FFFFFF"
-              spoke="rgba(255,244,214,0.55)"
-              frame="#ee5a36"
-              hub="#283618"
-              spinning
-            />
-          </g>
-        </svg>
+        <p className="ls-lead">Planer i nawigacja rowerowa</p>
       </div>
 
-      <footer
-        className="relative flex items-end justify-between gap-4 px-7 sm:px-16"
-        style={{ paddingBottom: 'max(2.25rem, calc(var(--safe-area-inset-bottom,env(safe-area-inset-bottom)) + 1.25rem))' }}
-      >
-        <button
-          type="button"
-          onClick={skip}
-          className="min-h-11 rounded-full px-1 text-xs font-semibold uppercase tracking-[0.18em] text-vanilla/70 transition hover:text-vanilla"
-        >
-          Pomiń
-        </button>
-        <div className="flex items-end gap-3">
-          <span className="pb-2 text-xs uppercase tracking-[0.18em] text-vanilla/80">Ładowanie</span>
-          <span className="font-display text-[clamp(3.5rem,9vw,7rem)] leading-[0.8] tabular-nums text-vanilla">
-            {percent}
-            <span className="text-burnt-orange">%</span>
-          </span>
+      <div className="ls-land">
+        <div className="ls-scene" style={{ aspectRatio: `${scene.width} / ${scene.height}` }}>
+          <svg viewBox={viewBox} aria-hidden="true">
+            <path d={scene.hill} fill="#c3d683" />
+            <path d={scene.meadow} fill="#9fb555" />
+            {scene.strokes.map(([color, d]) => (
+              <path key={color} className="ls-stroke" d={d} stroke={color} />
+            ))}
+            <path className="ls-ahead" d={scene.route} />
+            <path ref={pathRef} d={scene.route} fill="none" />
+            <g ref={trailRef} className="ls-trail">
+              <path d={scene.route} pathLength="1000" stroke="#fffdf1" strokeWidth="13" />
+              <path d={scene.route} pathLength="1000" stroke="#ee5a36" strokeWidth="7" />
+            </g>
+          </svg>
+          <div ref={riderRef} className="ls-rider">
+            <Picture
+              className="ls-cyclist"
+              src={cyclist}
+              width="480"
+              height="440"
+              style={{
+                width: `${(100 * scene.rider) / scene.width}%`,
+                transformOrigin: `${100 * REAR_WHEEL}% ${100 * GROUND}%`,
+                transform: `translate(${-100 * REAR_WHEEL}%, ${-100 * GROUND}%) rotate(var(--tilt, 0deg))`,
+              }}
+            />
+          </div>
+          <Picture className="ls-plant ls-plant--bush-left" src={bush} width="340" height="264" fetchPriority="low" />
+          <Picture className="ls-plant ls-plant--grass-left" src={grass} width="224" height="149" fetchPriority="low" />
+          <Picture className="ls-plant ls-plant--grass-right" src={grass} width="224" height="149" fetchPriority="low" />
+          <Picture className="ls-plant ls-plant--bush-right" src={bush} width="340" height="264" fetchPriority="low" />
+          <svg viewBox={viewBox} aria-hidden="true">
+            <path d={scene.front} fill="#606c38" />
+          </svg>
         </div>
-      </footer>
+        <div className="ls-bar">
+          <button type="button" onClick={skip}>
+            Pomiń
+          </button>
+          <p>
+            <span className="ls-status">Przygotowujemy mapę</span>
+            <span className="ls-percent">{percent}%</span>
+          </p>
+        </div>
+      </div>
     </div>
   )
 }
