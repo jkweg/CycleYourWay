@@ -79,6 +79,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 - Leaflet ignoruje `fitBounds` i `flyTo` w trakcie animacji przybliżania. Kadrowanie trasy czeka na ustabilizowanie panelu i `zoomend`.
 - Na telefonie panel zasłania dół mapy. Punkt i trasę centruje się w widocznej części, przez marginesy liczone z wysokości panelu.
 - Komponent `GeoJSON` nie reaguje na zmianę danych bez nowego `key`.
+- Linia trasy ma dwie wersje: uproszczoną w `geometry.coordinates` i pełną w `properties.cyw_full_coordinates`. Do rysowania, wykresu, nawigacji i GPX bierz pełną przez `getLineCoordinates`; trasy zapisane od 31.07.2026 mają w `geometry` linię ściętą nawet o 14 m.
 
 **Android**
 - Wtyczka GPS kończy nasłuch po każdym błędzie, także po zwykłym braku sygnału. `location.ts` uruchamia go ponownie.
@@ -107,7 +108,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 - Na telefonie mapa jest tłem, opcje są na dole, a szczegóły trasy dopiero po rozwinięciu.
 - Odrzucone: przesuwający się pasek haseł, podpis mapy stale na wierzchu, wszystko, co na siebie nachodzi albo ucina się na jego ekranie (okno ok. 1900×815).
 - Podpis źródeł mapy musi pozostać dostępny (licencje), jest pod przyciskiem „i”.
-- Intro na stronie tylko przy pierwszej wizycie, w aplikacji przy każdym uruchomieniu.
+- Intro na stronie tylko przy pierwszej wizycie, w aplikacji przy każdym uruchomieniu. Na stronie wygląda jak początek strony głównej, z malowanym rowerzystą i krzakami (U17).
 
 ## Otwarte sprawy
 
