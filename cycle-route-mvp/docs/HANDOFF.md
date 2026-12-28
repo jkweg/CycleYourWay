@@ -1,6 +1,6 @@
 # Cycle Your Way — handoff
 
-Stan na **27.12.2026**: po PR #41, czyli z nowym wyglądem strony głównej, planera i okien (U11-U13) oraz poprawkami z PR #27, #29, #30 i #32. Pomiary niżej są z produkcji z 22.12.2026, sprzed tych zmian; porównanie przed i po na komputerze testowym jest w opisie PR #41. Zastępuje wersję z 07.10.2026 (jest w historii gita).
+Stan na **28.12.2026**: na `main` jest PR #41, a PR #28 i #42-#46 (etap 3) są sprawdzone i czekają na scalenie; co zmieniają, opisuje `PLAN.md`. Czyli `main` jest z nowym wyglądem strony głównej, planera i okien (U11-U13) oraz poprawkami z PR #27, #29, #30 i #32. Pomiary niżej są z produkcji z 22.12.2026, sprzed tych zmian; porównanie przed i po na komputerze testowym jest w opisie PR #41. Zastępuje wersję z 07.10.2026 (jest w historii gita).
 
 Szczegóły każdej wcześniejszej zmiany, razem z tym, co faktycznie przetestowano: [`IMPLEMENTATION_PROGRESS.md`](IMPLEMENTATION_PROGRESS.md) (pakiety 1–17). Zadania: [`PLAN.md`](PLAN.md). Zasady pracy: [`AGENTS.md`](../../AGENTS.md).
 
@@ -79,6 +79,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 - Leaflet ignoruje `fitBounds` i `flyTo` w trakcie animacji przybliżania. Kadrowanie trasy czeka na ustabilizowanie panelu i `zoomend`.
 - Na telefonie panel zasłania dół mapy. Punkt i trasę centruje się w widocznej części, przez marginesy liczone z wysokości panelu.
 - Komponent `GeoJSON` nie reaguje na zmianę danych bez nowego `key`.
+- Linia trasy ma dwie wersje: uproszczoną w `geometry.coordinates` i pełną w `properties.cyw_full_coordinates`. Do rysowania, wykresu, nawigacji i GPX bierz pełną przez `getLineCoordinates`; trasy zapisane od 31.07.2026 mają w `geometry` linię ściętą nawet o 14 m.
 
 **Android**
 - Wtyczka GPS kończy nasłuch po każdym błędzie, także po zwykłym braku sygnału. `location.ts` uruchamia go ponownie.
@@ -107,7 +108,7 @@ Wdrożenia: scalenie do `main` publikuje stronę (Vercel) i API (Render). Migrac
 - Na telefonie mapa jest tłem, opcje są na dole, a szczegóły trasy dopiero po rozwinięciu.
 - Odrzucone: przesuwający się pasek haseł, podpis mapy stale na wierzchu, wszystko, co na siebie nachodzi albo ucina się na jego ekranie (okno ok. 1900×815).
 - Podpis źródeł mapy musi pozostać dostępny (licencje), jest pod przyciskiem „i”.
-- Intro na stronie tylko przy pierwszej wizycie, w aplikacji przy każdym uruchomieniu.
+- Intro na stronie tylko przy pierwszej wizycie, w aplikacji przy każdym uruchomieniu. Na stronie wygląda jak początek strony głównej, z malowanym rowerzystą i krzakami (U17).
 
 ## Otwarte sprawy
 
