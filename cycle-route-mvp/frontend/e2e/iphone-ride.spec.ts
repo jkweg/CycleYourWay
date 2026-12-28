@@ -16,6 +16,8 @@ async function startRide(page: Page, isMobile: boolean, answer: Phone['answer'])
     const phone: Phone = { answer, asked: 0, spoken: [] }
     window.phone = phone
     Reflect.deleteProperty(window, 'ondeviceorientationabsolute')
+    // iPhone trzymany pionowo podaje 0; WebKit na Linuksie dla pionowego okna podaje inny kąt.
+    Object.defineProperty(ScreenOrientation.prototype, 'angle', { get: () => 0 })
     Object.assign(window.DeviceOrientationEvent, {
       requestPermission: async () => {
         phone.asked += 1
